@@ -169,6 +169,8 @@ function updateParticles(dt){
 // ---------- effects
 let effects=[];
 const addFx=f=>effects.push(f);
+// effects may add more effects while running (e.g. after() spawning a block), so collect into a fresh list
+function runEffects(dt){const cur=effects;effects=[];for(const f of cur)if(f(dt))effects.push(f);}
 function after(t,fn){addFx(dt=>{t-=dt;if(t>0)return true;fn();return false;});}
 function wave(pos,color,maxR,dur=0.6){
   const m=new THREE.Mesh(new THREE.RingGeometry(0.85,1,56),basic(color,{transparent:true,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
@@ -192,7 +194,7 @@ const sndNew=()=>{tone(660,660,0.12,'sine',0.1);after(0.12,()=>tone(880,880,0.12
 const bodies=[];
 function addBody(mesh,o){
   const b={mesh,vel:new V3(),av:new V3(),h:o.h,r:o.r,kind:o.kind||'crate',home:o.home?mesh.position.clone():null,homeRot:mesh.rotation.clone(),
-    bounce:o.bounce??0.25,hold:0,float:0,tether:0,wellT:0,life:o.life??Infinity,dead:false,fx:null,flash:0,mats:[],baseScale:mesh.scale.x};
+    bounce:o.bounce??0.25,hold:0,float:0,tether:0,wellT:0,life:o.life??Infinity,dead:false,fx:null,flash:0,mats:[],baseScale:mesh.scale.x,h0:o.h,r0:o.r,sx:1,sy:1,form:null,morph:0,spikes:null};
   mesh.traverse(c=>{c.userData.body=b;if(c.isMesh&&c.material){c.material=c.material.clone();b.mats.push(c.material);}});
   scene.add(mesh);bodies.push(b);rayTargets.push(mesh);return b;
 }
@@ -200,8 +202,16 @@ function killBody(b){if(b.dead)return;b.dead=true;b.hold=b.float=b.tether=0;scen
   const i=rayTargets.indexOf(b.mesh);if(i>=0)rayTargets.splice(i,1);if(tethered===b)releaseTether();
   if(b.home)after(4,()=>{if(b.dead)resetBody(b);});}
 function resetBody(b){b.dead=false;if(!b.mesh.parent)scene.add(b.mesh);if(!rayTargets.includes(b.mesh))rayTargets.push(b.mesh);
-  b.mesh.position.copy(b.home);b.mesh.rotation.copy(b.homeRot);b.mesh.scale.setScalar(b.baseScale);b.vel.set(0,0,0);b.av.set(0,0,0);b.hold=b.float=b.tether=b.wellT=0;
+  b.mesh.position.copy(b.home);b.mesh.rotation.copy(b.homeRot);b.morph++;b.sx=b.sy=1;b.h=b.h0;b.r=b.r0;b.form=null;setSpikes(b,false);bodyScale(b);b.vel.set(0,0,0);b.av.set(0,0,0);b.hold=b.float=b.tether=b.wellT=0;
   burst(b.mesh.position,0xffffff,16,1.5,0.6);}
+// Shape: bodies can be reshaped (sx = width factor, sy = height factor) and spiked
+function bodyScale(b,k=1){const s=b.baseScale*k;b.mesh.scale.set(s*b.sx,s*b.sy,s*b.sx);}
+const FORMS={slab:[1.9,0.32],beam:[0.6,2.3]};
+function reshape(b,form){const [tx,ty]=form?FORMS[form]:[1,1];b.form=form;b.h=b.h0*ty;b.r=b.r0*tx;const x0=b.sx,y0=b.sy,id=++b.morph;let t=0;b.flash=0.3;
+  addFx(dt=>{if(b.dead||b.morph!==id)return false;t+=dt;const k=Math.min(1,t/0.25),e=1-(1-k)**3;b.sx=x0+(tx-x0)*e;b.sy=y0+(ty-y0)*e;bodyScale(b);return k<1;});}
+function setSpikes(b,on){if(!!b.spikes===on)return;if(!on){for(const m of b.spikes)b.mesh.remove(m);b.spikes=null;return;}
+  b.spikes=[];const L=b.r0*1.1;for(const [x,y,z] of [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0]]){const m=new THREE.Mesh(new THREE.ConeGeometry(b.r0*0.3,L,6),toon(0xb7ad9c));
+    const n=new V3(x,y,z);m.position.copy(n).multiplyScalar((y?b.h0:b.r0*0.85)+L*0.4);m.quaternion.setFromUnitVectors(new V3(0,1,0),n);m.userData.body=b;b.mats.push(m.material);b.mesh.add(m);b.spikes.push(m);}}
 function shove(b,v){if(tethered===b)releaseTether();b.vel.add(v);b.hold=0;b.float=0;b.av.set(rand(-5,5),rand(-5,5),rand(-5,5));b.flash=0.3;}
 function makeCrate(s=0.6,col=0xb5793f){const g=new THREE.Group();g.add(new THREE.Mesh(new THREE.BoxGeometry(s,s,s),toon(col)));
   const band=new THREE.Mesh(new THREE.BoxGeometry(s*1.02,s*0.16,s*1.02),toon(0x6b4423));g.add(band);return g;}
@@ -223,7 +233,7 @@ placeBody(makeCrate(0.5,0xe0b13a),-6.5,3.25,-9.5,{h:0.25,r:0.3,kind:'chest'});
 function settle(v,step,dt){const t=Math.round(v/step)*step;return v+(t-v)*(1-Math.exp(-dt*6));}
 function updateBodies(dt){
   for(const b of bodies){if(b.dead)continue;const p=b.mesh.position;
-    if(b.life!==Infinity){b.life-=dt;if(b.life<=0){killBody(b);continue;}if(b.life<0.6)b.mesh.scale.setScalar(Math.max(0.01,b.life/0.6)*b.baseScale);}
+    if(b.life!==Infinity){b.life-=dt;if(b.life<=0){killBody(b);continue;}if(b.life<0.6)bodyScale(b,Math.max(0.01,b.life/0.6));}
     if(b.flash>0){b.flash-=dt;const f=Math.max(0,Math.min(1,b.flash*2));for(const m of b.mats)if(m.emissive)m.emissive.setRGB(f*0.9,f*0.75,f*0.3);}
     if(b.tether>0){b.tether-=dt;const tp=tetherPoint();const want=tp.sub(p).multiplyScalar(12);b.vel.lerp(want,1-Math.exp(-dt*14));p.addScaledVector(b.vel,dt);b.mesh.rotation.y+=dt;
       if(b.tether<=0)releaseTether();continue;}
@@ -240,15 +250,18 @@ function updateBodies(dt){
     const gy=groundAt(p.x,p.z,p.y-b.h)+b.h;
     if(p.y<=gy){p.y=gy;if(b.vel.y<0){b.vel.y=-b.vel.y*b.bounce;if(b.vel.y<0.6)b.vel.y=0;}
       const f=Math.exp(-dt*(b.kind==='orb'?0.6:5));b.vel.x*=f;b.vel.z*=f;b.av.multiplyScalar(Math.exp(-dt*4));
-      if(b.kind!=='orb'&&b.kind!=='boulder'){const st=b.kind==='dummy'||b.kind==='barrel'?Math.PI*2:Math.PI/2;b.mesh.rotation.x=settle(b.mesh.rotation.x,st,dt);b.mesh.rotation.z=settle(b.mesh.rotation.z,st,dt);}}
+      if(b.kind!=='orb'&&b.kind!=='boulder'){const st=b.kind==='dummy'||b.kind==='barrel'?Math.PI*2:b.form?Math.PI:Math.PI/2;b.mesh.rotation.x=settle(b.mesh.rotation.x,st,dt);b.mesh.rotation.z=settle(b.mesh.rotation.z,st,dt);}}
     if(p.y<-30||p.length()>90){if(b.home)resetBody(b);else killBody(b);}
   }
+  const pierced=[];
   for(let i=0;i<bodies.length;i++){const a=bodies[i];if(a.dead)continue;
     for(let j=i+1;j<bodies.length;j++){const c=bodies[j];if(c.dead)continue;
       const pa=a.mesh.position,pc=c.mesh.position,min=a.r+c.r;tv1.subVectors(pc,pa);const d=tv1.length();
       if(d<min&&d>1e-4){tv1.divideScalar(d);const ia=(a.hold>0||a.tether>0)?0:1,ic=(c.hold>0||c.tether>0)?0:1;if(ia+ic===0)continue;
         const ov=min-d;pa.addScaledVector(tv1,-ov*ia/(ia+ic));pc.addScaledVector(tv1,ov*ic/(ia+ic));
-        const rel=tv2.subVectors(c.vel,a.vel).dot(tv1);if(rel<0){const im=-rel*0.6;a.vel.addScaledVector(tv1,-im*ia/(ia+ic));c.vel.addScaledVector(tv1,im*ic/(ia+ic));}}}}
+        const rel=tv2.subVectors(c.vel,a.vel).dot(tv1);if(rel<-2.5){if(a.spikes&&!c.spikes&&c.kind!=='debris')pierced.push(c);else if(c.spikes&&!a.spikes&&a.kind!=='debris')pierced.push(a);}
+        if(rel<0){const im=-rel*0.6;a.vel.addScaledVector(tv1,-im*ia/(ia+ic));c.vel.addScaledVector(tv1,im*ic/(ia+ic));}}}}
+  for(const b of pierced)shatter(b);
   for(let i=bodies.length-1;i>=0;i--)if(bodies[i].dead&&!bodies[i].home)bodies.splice(i,1);
   for(const b of bodies){const on=!b.dead&&(b.hold>0||b.float>0||b.tether>0||b.wellT>0);
     if(on&&!b.fx){b.fx=new THREE.Mesh(new THREE.TorusGeometry(b.r*1.5,0.02,6,32),basic(0x4fc3ff,{transparent:true,opacity:0.85,blending:THREE.AdditiveBlending}));scene.add(b.fx);}
@@ -349,6 +362,10 @@ function shatter(b){if(b.dead)return;const p=b.mesh.position.clone();const col=b
     d.vel.set(rand(-4,4),rand(2,6),rand(-4,4));d.av.set(rand(-8,8),rand(-8,8),rand(-8,8));}}
 function stoneBlock(w,h,d,gp,yaw=0,life){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),toon(0xb7ad9c));m.rotation.y=yaw;m.position.set(gp.x,gp.y-h/2,gp.z);scene.add(m);
   const s=addSolid(m,false);addCreation({mesh:m,solid:s,life});rise(m,gp.y+h/2,0.35,s);burst(gp,0xd9a35b,24,2.5,0.7,1.5);return m;}
+function conjure(m,life){m.material=basic(0x9fd67a,{transparent:true,opacity:0.6});let t=0;
+  addFx(dt=>{t+=dt;if(m.userData.gone)return false;m.material.opacity=life-t<3?0.6*(0.55+0.45*Math.sin(t*16)):0.6;return true;});}
+function lightBlock(w,h,d,gp,yaw=0,life=20){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d));conjure(m,life);m.rotation.y=yaw;m.position.set(gp.x,gp.y-h/2,gp.z);scene.add(m);
+  const s=addSolid(m,false);addCreation({mesh:m,solid:s,life});rise(m,gp.y+h/2,0.35,s);burst(gp,VC.Create,24,2.5,0.7,1.5);return m;}
 function bolt(from,vel,color,onHit,size=0.09,grav=0){const m=new THREE.Mesh(new THREE.SphereGeometry(size,10,8),basic(color));m.position.copy(from);scene.add(m);let life=3;
   addFx(dt=>{life-=dt;vel.y-=grav*dt;m.position.addScaledVector(vel,dt);burst(m.position,color,1,0.3,0.35,0,0.2);
     let hit=null;for(const b of bodies)if(!b.dead&&b.mesh.position.distanceTo(m.position)<b.r+size+0.05){hit=b;break;}
@@ -366,9 +383,12 @@ const SPELLS={
     {name:'Hold',fn:c=>{const h=b=>{b.hold=7;b.float=0;b.vel.multiplyScalar(0.1);};if(c.body){h(c.body);burst(bpos(c),VC.Bind,30,2);}else{area(c.point,1.6,h);wave(c.point,VC.Bind,1.6);}}},
     {name:'Float',fn:c=>{const f=b=>{b.float=9;b.hold=0;b.vel.y=1.6;};if(c.body){f(c.body);burst(bpos(c),VC.Bind,30,2);}else{area(c.point,1.6,f);wave(c.point,VC.Bind,1.6);}}}]},
   'Shape':{name:'Shape',mods:[
-    {name:'Wall',fn:c=>{const gp=groundPoint(c),d=flatDir(c);const yaw=Math.round(Math.atan2(d.x,d.z)/(Math.PI/2))*(Math.PI/2);area(gp,1.3,b=>b.vel.y+=5);stoneBlock(2.6,1.9,0.45,gp,yaw);}},
-    {name:'Pillar',fn:c=>{const gp=groundPoint(c);for(const b of bodies)if(!b.dead){const p=b.mesh.position;if(Math.hypot(p.x-gp.x,p.z-gp.z)<0.8&&p.y<gp.y+3)b.vel.y=10;}stoneBlock(0.9,2.6,0.9,gp);}},
-    {name:'Spikes',fn:c=>{const gp=groundPoint(c);for(let i=0;i<8;i++){const a=i/8*Math.PI*2,m=new THREE.Mesh(new THREE.ConeGeometry(0.17,0.95,6),toon(0xb7ad9c));
+    {name:'Wall',fn:c=>{if(c.body){const b=c.body,un=b.form==='slab';reshape(b,un?null:'slab');burst(bpos(c),VC.Shape,30,2);return un?'Shape undone':'Flattened';}
+      const gp=groundPoint(c),d=flatDir(c);const yaw=Math.round(Math.atan2(d.x,d.z)/(Math.PI/2))*(Math.PI/2);area(gp,1.3,b=>b.vel.y+=5);stoneBlock(2.6,1.9,0.45,gp,yaw);}},
+    {name:'Pillar',fn:c=>{if(c.body){const b=c.body,un=b.form==='beam';reshape(b,un?null:'beam');burst(bpos(c),VC.Shape,30,2);return un?'Shape undone':'Stretched';}
+      const gp=groundPoint(c);for(const b of bodies)if(!b.dead){const p=b.mesh.position;if(Math.hypot(p.x-gp.x,p.z-gp.z)<0.8&&p.y<gp.y+3)b.vel.y=10;}stoneBlock(0.9,2.6,0.9,gp);}},
+    {name:'Spikes',fn:c=>{if(c.body){const b=c.body,un=!!b.spikes;setSpikes(b,!un);b.flash=0.3;burst(bpos(c),VC.Shape,30,2);return un?'Spikes smoothed away':'Spiked. Throw it at something';}
+      const gp=groundPoint(c);for(let i=0;i<8;i++){const a=i/8*Math.PI*2,m=new THREE.Mesh(new THREE.ConeGeometry(0.17,0.95,6),toon(0xb7ad9c));
         m.position.set(gp.x+Math.cos(a)*1.2,gp.y-0.5,gp.z+Math.sin(a)*1.2);m.rotation.set(Math.sin(a)*0.35,0,-Math.cos(a)*0.35);scene.add(m);rise(m,gp.y+0.45,0.12);after(1.4,()=>{scene.remove(m);burst(m.position,0xd9a35b,6,1);});}
       area(gp,2.4,b=>shove(b,outward(b,gp).multiplyScalar(2).setY(7)));wave(gp,VC.Shape,2.4);}}]},
   'Reveal':{name:'Reveal',mods:[
@@ -378,8 +398,8 @@ const SPELLS={
       area(me,25,b=>b.flash=2.5);let n=0;for(const m of murals)if(m.slab.position.distanceTo(me)<6&&revealMural(m))n++;return n?'Something answered the pulse':'';}}]},
   'Create':{name:'Create',mods:[
     {name:'Crate',fn:c=>{const m=makeCrate(0.6,0x9fd67a);m.position.copy(c.point).addScaledVector(c.normal,0.5).add(new V3(0,1.2,0));const b=addBody(m,{h:0.3,r:0.36});addCreation({body:b});burst(m.position,VC.Create,30,2);}},
-    {name:'Platform',fn:c=>{const gp=groundPoint(c);const m=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.2,1.8),toon(0x9fd67a));m.position.set(gp.x,gp.y+1.1,gp.z);m.scale.setScalar(0.01);scene.add(m);
-      const s=addSolid(m,false);addCreation({mesh:m,solid:s});let t=0;addFx(dt=>{t+=dt;const k=Math.min(1,t/0.3);m.scale.setScalar(Math.max(0.01,k));s.box.setFromObject(m);return k<1;});burst(m.position,VC.Create,30,2);}},
+    {name:'Platform',fn:c=>{const gp=groundPoint(c);const m=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.2,1.8));conjure(m,15);m.position.set(gp.x,gp.y+1.1,gp.z);m.scale.setScalar(0.01);scene.add(m);
+      const s=addSolid(m,false);addCreation({mesh:m,solid:s,life:15});let t=0;addFx(dt=>{t+=dt;const k=Math.min(1,t/0.3);m.scale.setScalar(Math.max(0.01,k));s.box.setFromObject(m);return k<1;});burst(m.position,VC.Create,30,2);}},
     {name:'Orb',fn:c=>{const m=makeOrb();m.position.copy(c.point).addScaledVector(c.normal,0.4).add(new V3(0,0.8,0));const b=addBody(m,{h:0.18,r:0.2,kind:'orb',bounce:0.85});b.vel.set(rand(-1,1),3,rand(-1,1));addCreation({body:b});burst(m.position,VC.Create,30,2);}}]},
   'Break':{name:'Break',mods:[
     {name:'Shatter',fn:c=>{if(c.body){shatter(c.body);return;}if(c.creation){removeCreation(c.creation);return;}burst(c.point,VC.Break,20,2);return 'Nothing to break';}},
@@ -405,10 +425,10 @@ const SPELLS={
       for(let i=0;i<8;i++){const a=i/8*Math.PI*2,m=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.06,2.4,6),toon(0x8fa3c0));m.position.set(gp.x+Math.cos(a)*0.8,gp.y-1.2,gp.z+Math.sin(a)*0.8);scene.add(m);
         addCreation({mesh:m,life:9});rise(m,gp.y+1.2,0.3);}
       area(center,1.0,b=>{b.hold=9;b.vel.set(0,0,0);});burst(gp,VC.Bind,40,2.5,0.8,1);}}]},
-  'Shape+Create':{name:'Masonry',mods:[
+  'Shape+Create':{name:'Construct',mods:[
     {name:'Steps',fn:c=>{const me=camera.getWorldPosition(new V3());const d=flatDir(c);const base=player.position.y;
-      for(let k=1;k<=6;k++)after(k*0.08,()=>{const p=me.clone().addScaledVector(d,0.6+k*0.75);const gp=new V3(p.x,0,p.z);const h=base+k*0.42;stoneBlock(1.2,h,0.75,gp,Math.atan2(d.x,d.z));});}},
-    {name:'Tower',fn:c=>{const me=camera.getWorldPosition(new V3());stoneBlock(1.6,player.position.y+2.6,1.6,new V3(me.x,0,me.z));return 'Hold on';}}]},
+      for(let k=1;k<=6;k++)after(k*0.08,()=>{const p=me.clone().addScaledVector(d,0.6+k*0.75);const gp=new V3(p.x,0,p.z);const h=base+k*0.42;lightBlock(1.2,h,0.75,gp,Math.atan2(d.x,d.z));});}},
+    {name:'Tower',fn:c=>{const me=camera.getWorldPosition(new V3());lightBlock(1.6,player.position.y+2.6,1.6,new V3(me.x,0,me.z));return 'Hold on';}}]},
   'Reveal+Create':{name:'Wisp',mods:[{name:'Seek',fn:c=>wisp(c)}]},
   'Reveal+Break':{name:'Dispel',mods:[
     {name:'Dispel',fn:c=>{const p=c.point;for(const cr of [...creations])if(creationPos(cr).distanceTo(p)<8)removeCreation(cr);area(p,8,b=>{b.hold=b.float=b.wellT=0;});releaseTether();
@@ -463,7 +483,7 @@ function camRay(){const pos=camera.getWorldPosition(new V3());const dir=new V3()
 const controllers=[0,1].map(i=>{const c=renderer.xr.getController(i);
   c.addEventListener('connected',e=>{c.userData.src=e.data;c.userData.connected=true;});
   c.addEventListener('disconnected',()=>{c.userData.connected=false;c.userData.src=null;if(cast.active&&cast.hand===c)endCast();});
-  c.addEventListener('selectstart',()=>{audio();if(!cast.active)startCast(c);});
+  c.addEventListener('selectstart',()=>{audio();if(tethered){releaseTether();pulse(c,0.6,40);return;}if(!cast.active)startCast(c);});
   c.addEventListener('selectend',()=>{if(cast.active&&cast.hand===c)endCast();});
   c.add(new THREE.Mesh(new THREE.SphereGeometry(0.016,12,8),basic(0xfff3c4)));
   const ptr=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V3(),new V3(0,0,-0.15)]),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0.5}));c.add(ptr);
@@ -485,7 +505,7 @@ function mouseHand(out){camera.getWorldPosition(out);const q=camera.getWorldQuat
 const cv=renderer.domElement;
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('pointerdown',e=>{audio();if(renderer.xr.isPresenting)return;mouse.x=e.clientX;mouse.y=e.clientY;
-  if(e.button===2){looking={x:e.clientX,y:e.clientY};}else if(e.button===0&&!cast.active){startCast('mouse');}try{cv.setPointerCapture(e.pointerId);}catch(err){}});
+  if(e.button===2){looking={x:e.clientX,y:e.clientY};}else if(e.button===0&&tethered){releaseTether();}else if(e.button===0&&!cast.active){startCast('mouse');}try{cv.setPointerCapture(e.pointerId);}catch(err){}});
 cv.addEventListener('pointermove',e=>{if(looking){yaw-=(e.clientX-looking.x)*0.004;pitch=THREE.MathUtils.clamp(pitch-(e.clientY-looking.y)*0.004,-1.3,1.3);looking={x:e.clientX,y:e.clientY};}mouse.x=e.clientX;mouse.y=e.clientY;});
 cv.addEventListener('pointerup',e=>{if(e.button===2)looking=null;if(e.button===0&&cast.active&&cast.hand==='mouse')endCast();});
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='BUTTON')return;keys.add(e.key.toLowerCase());if(e.key==='r'||e.key==='R')resetYard();if(e.key==='b'||e.key==='B')summonBook();});
@@ -589,7 +609,7 @@ renderer.setAnimationLoop(()=>{const dt=Math.min(0.05,clock.getDelta());clockT+=
   $('cross').style.display=renderer.xr.isPresenting?'none':'block';
   if(cast.active)updateCast(dt);
   updateBodies(dt);
-  effects=effects.filter(f=>f(dt));
+  runEffects(dt);
   updateParticles(dt);
   if(tethered&&!tethered.dead){const r=refRay(tetherRef),g=tLine.geometry.attributes.position;g.setXYZ(0,r.pos.x,r.pos.y,r.pos.z);const p=tethered.mesh.position;g.setXYZ(1,p.x,p.y,p.z);g.needsUpdate=true;tLine.visible=true;}else tLine.visible=false;
   if(!cast.active&&labelT<90){labelT-=dt;if(labelT<=0)label.mesh.visible=false;}
