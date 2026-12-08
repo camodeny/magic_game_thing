@@ -188,7 +188,7 @@ const ground=(()=>{const SZ=1100,N=LOWEND?170:220,g=new THREE.PlaneGeometry(SZ,S
 ground.receiveShadow=true;scene.add(ground);rayTargets.push(ground);
 const lakeTime={value:0};
 const waterTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#b0d8df';g.fillRect(0,0,256,256);
- for(let i=0;i<260;i++){const x=rand(0,256),y=rand(0,256),w=rand(4,25);g.strokeStyle=i%3?'rgba(242,255,249,0.17)':'rgba(52,126,148,0.12)';g.lineWidth=rand(0.5,2);g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+w*0.5,y+rand(-2,2),x+w,y);g.stroke();}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);return t;})();
+ for(let i=0;i<260;i++){const x=rand(0,256),y=rand(0,256),w=rand(4,25);g.strokeStyle=i%3?'rgba(242,255,249,0.17)':'rgba(209,241,235,0.09)';g.lineWidth=rand(0.5,2);g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+w*0.5,y+rand(-2,2),x+w,y);g.stroke();}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);return t;})();
 { // Water is pale over the shallows and deepens toward the basin.
   const radius=LAKE.r*1.25,rings=30,segments=96,positions=[],uvs=[],colors=[],indices=[];
   const shallow=new THREE.Color(0x8fc7bb),deep=new THREE.Color(0x2d7895),color=new THREE.Color();
@@ -201,9 +201,11 @@ const waterTex=(()=>{const c=document.createElement('canvas');c.width=c.height=2
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vLakeCoord;').replace('#include <begin_vertex>','#include <begin_vertex>\nvLakeCoord=position.xy;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vLakeCoord; uniform float uLakeTime;').replace('#include <output_fragment>',`float horizon=pow(1.0-abs(dot(normalize(vViewPosition),normalize(normal))),3.0);
       vec2 q=vLakeCoord;float wave=sin(q.y*1.9+sin(q.x*.27+uLakeTime*.27)*1.5-uLakeTime*.55)*sin(q.x*.6+q.y*.5+uLakeTime*.18);
-      float glint=smoothstep(.65,.9,wave);outgoingLight=mix(outgoingLight,vec3(.56,.76,.81),horizon*.28);outgoingLight+=vec3(.26,.31,.28)*glint*(.4+.6*horizon);
+      float glint=smoothstep(.65,.9,wave);float bands=pow(max(0.0,sin(q.y*2.8+sin(q.x*.5+uLakeTime*.35)*1.1-uLakeTime*.45)),7.0);
+      float path=exp(-pow((q.x-3.0+sin(q.y*.18+uLakeTime*.18)*.6)/3.5,2.0));
+      outgoingLight=mix(outgoingLight,vec3(.56,.76,.81),horizon*.38);outgoingLight+=vec3(.18,.22,.20)*glint*(.35+.65*horizon)+vec3(.25,.28,.24)*bands*path;
       #include <output_fragment>`);};
-  const w=new THREE.Mesh(g,mat);w.rotation.x=-Math.PI/2;w.position.set(LAKE.x,LAKE.y,LAKE.z);w.receiveShadow=true;scene.add(w);}
+  const w=new THREE.Mesh(g,mat);w.rotation.x=-Math.PI/2;w.position.set(LAKE.x,LAKE.y,LAKE.z);w.receiveShadow=false;scene.add(w);}
 // Place shore details against the actual rendered terrain, not its coarser analytic approximation.
 {const divisions=LOWEND?170:220,positions=ground.geometry.attributes.position,step=1100/divisions;
  const probe=(x,z)=>{const gx=(x+550)/step,gz=(z+550)/step,ix=Math.floor(gx),iz=Math.floor(gz);if(ix<0||iz<0||ix>=divisions||iz>=divisions)return null;
