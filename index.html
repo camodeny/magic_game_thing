@@ -98,7 +98,7 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=LOWEND?THREE.PCFShadowMa
 renderer.xr.setReferenceSpaceType('local-floor');
 $('stage').appendChild(renderer.domElement);
 const scene=new THREE.Scene();
-scene.fog=new THREE.Fog(0xbcd5e8,40,560);
+scene.fog=new THREE.Fog(0xc5dbe4,35,420);
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.03,700);
 camera.position.set(0,1.6,0);
 const player=new THREE.Group();player.add(camera);scene.add(player);
@@ -135,7 +135,7 @@ const basic=(c,o={})=>new THREE.MeshBasicMaterial(Object.assign({color:c},o));
 
 { // sky dome
   const g=new THREE.SphereGeometry(600,32,16),p=g.attributes.position,col=[];
-  const top=new THREE.Color(0x2f7ad6),bot=new THREE.Color(0xbcd5e8);
+  const top=new THREE.Color(0x568ec3),bot=new THREE.Color(0xd5e4e1);
   for(let i=0;i<p.count;i++){const t=Math.pow(THREE.MathUtils.clamp(p.getY(i)/600*1.6+0.02,0,1),0.6);const c=bot.clone().lerp(top,t);col.push(c.r,c.g,c.b);}
   g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
   const sky=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false}));
@@ -145,13 +145,15 @@ const cloudRig=new THREE.Group();scene.add(cloudRig);
 { // sun disc and drifting clouds
   const dir=sun.position.clone().normalize();
   for(const [sz,op,col] of [[150,0.55,0xffe2a8],[46,1,0xfff6dc]]){const sp=new THREE.Sprite(glowMat(col,op));sp.position.copy(dir).multiplyScalar(560);sp.scale.multiplyScalar(2);sp.scale.setScalar(sz);sp.renderOrder=-0.5;scene.add(sp);}
-  const cg=new THREE.SphereGeometry(1,14,10),cc=[],cp=cg.attributes.position,ct=new THREE.Color(0xffffff),cb=new THREE.Color(0xbcc8da);
-  for(let i=0;i<cp.count;i++){const c=cb.clone().lerp(ct,THREE.MathUtils.smoothstep(cp.getY(i),-0.6,0.5));cc.push(c.r,c.g,c.b);}cg.setAttribute('color',new THREE.Float32BufferAttribute(cc,3));
-  const cm=new THREE.MeshBasicMaterial({vertexColors:true,fog:false});
-  const cm2=new THREE.MeshBasicMaterial({vertexColors:true,fog:false,transparent:true,opacity:0.9});
-  for(let i=0;i<22;i++){const a=rand(0,Math.PI*2),r=rand(220,480),g=new THREE.Group();g.position.set(Math.cos(a)*r,rand(110,190),Math.sin(a)*r);
-    const n=3+(Math.random()*5|0),big=rand(0.6,1.4);for(let k=0;k<n;k++){const b=new THREE.Mesh(cg,i%3?cm2:cm),w=rand(10,22)*big;b.scale.set(w*rand(1.6,2.6),w*0.22,w*0.7);b.position.set((k-(n-1)/2)*rand(16,26)*big,rand(-3,3),rand(-8,8));g.add(b);}
-    g.rotation.y=Math.PI/2-a;cloudRig.add(g);}
+  // Soft layered cloud banks painted into a shared translucent texture.
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
+  const ctx=canvas.getContext('2d');
+  for(let i=0;i<180;i++){const x=256+(Math.random()-0.5)*390,y=135+(Math.random()-0.5)*70;
+    const taper=Math.max(0,1-Math.abs(x-256)/220),radius=rand(15,45)*taper;if(radius<1)continue;
+    const grad=ctx.createRadialGradient(x,y,0,x,y,radius);grad.addColorStop(0,'rgba(255,255,255,0.09)');grad.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=grad;ctx.beginPath();ctx.ellipse(x,y,radius*1.7,radius*0.65,0,0,Math.PI*2);ctx.fill();}
+  const tex=new THREE.CanvasTexture(canvas),mat=new THREE.SpriteMaterial({map:tex,transparent:true,opacity:0.85,depthWrite:false,fog:false});
+  for(let i=0;i<18;i++){const a=i/18*Math.PI*2+rand(-0.12,0.12),r=rand(300,470),cloud=new THREE.Sprite(mat);cloud.position.set(Math.cos(a)*r,rand(95,180),Math.sin(a)*r);cloud.scale.set(rand(120,230),rand(55,85),1);cloudRig.add(cloud);}
+
 }
 const rayTargets=[];
 // ---------- terrain (height is analytic so physics, grass and trees all agree)
@@ -167,13 +169,13 @@ function terrainH(x,z){const r=Math.hypot(x,z);if(r<19)return 0;
   let h=(fbm(x*0.016+5,z*0.016+9,3)-0.42)*11*sstep(19,60,r);
   const ld=Math.hypot(x-LAKE.x,z-LAKE.z);h=Math.min(h,h*sstep(0,LAKE.r*1.4,ld)-4.5*(1-sstep(LAKE.r*0.5,LAKE.r*1.2,ld)));
   if(r>80){for(const [mx,mz,R,H] of MESAS){const d=Math.hypot(x-mx,z-mz)+(vnoise(x*0.06,z*0.06)-0.5)*14;if(d<R+14)h=Math.max(h,H*sstep(R+12,R,d)+fbm(x*0.04,z*0.04,2)*4*sstep(R,R-10,d));}}
-  if(r>190){const k=sstep(220,380,r);h+=(ridged(x*0.0055+31,z*0.0055+17,5)-0.38)*k*230+k*40;}
+  if(r>190){const k=sstep(230,410,r);h+=(ridged(x*0.0055+31,z*0.0055+17,5)-0.38)*k*155+k*23;}
   return h;}
 const ground=(()=>{const SZ=1100,N=LOWEND?170:220,g=new THREE.PlaneGeometry(SZ,SZ,N,N);g.rotateX(-Math.PI/2);
   const p=g.attributes.position,col=new Float32Array(p.count*3),c=new THREE.Color(),rock=new THREE.Color(),grassC=new THREE.Color();
   for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=terrainH(x,z);p.setY(i,h);
     const e=1.5,dx=terrainH(x+e,z)-terrainH(x-e,z),dz=terrainH(x,z+e)-terrainH(x,z-e),slope=1-2*e/Math.hypot(dx,2*e,dz);
-    const n=fbm(x*0.025,z*0.025,3);grassC.setHSL(0.21+n*0.06,0.55+n*0.1,0.32+n*0.16);rock.setHSL(0.62,0.08,0.36+fbm(x*0.03+7,z*0.03,2)*0.16);
+    const n=fbm(x*0.025,z*0.025,3);grassC.setHSL(0.25+n*0.035,0.36+n*0.08,0.34+n*0.13);rock.setHSL(0.58,0.09,0.40+fbm(x*0.03+7,z*0.03,2)*0.15);
     c.copy(grassC).lerp(rock,Math.max(sstep(0.2,0.34,slope),sstep(110,170,h)*sstep(0.1,0.2,slope)));if(Math.hypot(x-LAKE.x,z-LAKE.z)<LAKE.r*0.9&&h<LAKE.y+0.4)c.lerp(new THREE.Color(0xb8a77c),0.7);col.set([c.r,c.g,c.b],i*3);}
   g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();
   const m=new THREE.Mesh(g,toon(0xffffff,0));m.material.vertexColors=true;return m;})();
@@ -185,12 +187,16 @@ ground.receiveShadow=true;scene.add(ground);rayTargets.push(ground);
 const lakeRipples=[];
 {const geo=new THREE.RingGeometry(0.96,1,40),mat=basic(0xc9edf1,{transparent:true,opacity:0.34,depthWrite:false,side:THREE.DoubleSide});
   for(let i=0;i<14;i++){const a=rand(0,6.28),r=rand(2,LAKE.r*0.9),mesh=new THREE.Mesh(geo,mat);mesh.rotation.x=-Math.PI/2;mesh.position.set(LAKE.x+Math.cos(a)*r,LAKE.y+0.025+i*0.001,LAKE.z+Math.sin(a)*r);scene.add(mesh);lakeRipples.push([mesh,rand(0,6.28),rand(0.6,2.3)]);}}
-// A weathered gateway gives the horizon a recognizable silhouette.
-{const group=new THREE.Group(),stone=toon(0xa6a99c,0.18),dark=toon(0x777f78,0.12),moss=toon(0x708c53,0.15);
- const block=(x,y,z,w,h,d,mat=stone,rz=0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.rotation.z=rz;group.add(m);};
- for(const side of [-1,1]){block(side*3,0.45,0,2,0.9,1.8,dark);for(let j=0;j<4;j++)block(side*3+(j%2?0.07:-0.07),1.4+j*0.95,0,1.55,0.88,1.45,stone,side*(j-1)*0.015);block(side*3,5.25,0,2.05,0.42,1.8,dark);block(side*3,5.5,0,1.7,0.12,1.5,moss);}
- block(0,5.85,0,7.8,0.8,1.65,stone,0.015);block(0,6.3,0,8.1,0.17,1.8,moss,0.015);
- for(let i=0;i<8;i++){const x=rand(-5,5),z=rand(-3,3);block(x,0.15,z,rand(0.4,1.1),rand(0.2,0.45),rand(0.4,1),i%3?stone:moss,rand(-0.2,0.2));}
+// A fragment of an old ceremonial arch, partly reclaimed by the meadow.
+{const group=new THREE.Group(),stone=toon(0xb3b2a1,0.12),dark=toon(0x818c7d,0.08),moss=toon(0x71855b,0.12),gold=toon(0xb9a779,0.2);
+ const piece=(geo,mat,x,y,z,rz=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.z=rz;group.add(m);return m;};
+ const shaft=new THREE.CylinderGeometry(0.58,0.68,3.9,8),base=new THREE.CylinderGeometry(0.9,1,0.45,8),cap=new THREE.CylinderGeometry(0.9,0.72,0.35,8);
+ for(const side of [-1,1]){piece(base,dark,side*2.5,0.23,0);piece(shaft,stone,side*2.5,2.35,0,side*0.025);piece(cap,stone,side*2.5,4.48,0);piece(new THREE.CylinderGeometry(0.78,0.78,0.09,8),gold,side*2.5,4.65,0);}
+ const arch=new THREE.Mesh(new THREE.TorusGeometry(2.5,0.34,8,32,Math.PI),stone);arch.position.set(0,4.65,0);group.add(arch);
+ const inner=new THREE.Mesh(new THREE.TorusGeometry(2.12,0.055,6,32,Math.PI),gold);inner.position.set(0,4.65,0.37);group.add(inner);
+ // Broken masonry and creeping moss soften the outline.
+ const rubble=new THREE.IcosahedronGeometry(1,0);for(let i=0;i<15;i++){const x=rand(-4.8,4.8),z=rand(-2.4,2.4),m=piece(rubble,i%4?stone:dark,x,0.2,z,rand(-1,1));m.scale.set(rand(0.3,0.75),rand(0.2,0.4),rand(0.3,0.7));}
+ for(let i=0;i<15;i++){const side=i%2?1:-1,y=rand(0.3,4.1),leaf=piece(new THREE.IcosahedronGeometry(0.14,0),moss,side*2.5+rand(-0.5,0.5),y,0.55);leaf.scale.set(rand(0.7,1.5),rand(0.8,2),0.5);}
  const x=-24,z=-32;group.position.set(x,terrainH(x,z),z);group.rotation.y=-0.3;scene.add(shade(group));}
 const plaza=new THREE.Mesh(new THREE.CircleGeometry(4,48),toon(0xc4b48c,0));
 plaza.rotation.x=-Math.PI/2;plaza.position.y=0.005;plaza.receiveShadow=true;scene.add(plaza);rayTargets.push(plaza);
@@ -241,39 +247,70 @@ function updateStreaks(dt){streakT-=dt;if(streakT<=0&&streaks.length<5){spawnStr
       s.pos.set([p.x+d.x,p.y+d.y,p.z+d.z,p.x-d.x,p.y-d.y,p.z-d.z],i*6);const c=0.75*fade*Math.pow(1-i/n,0.6);s.col.set([c,c,c,c,c,c],i*6);}
     s.mesh.geometry.attributes.position.needsUpdate=true;s.mesh.geometry.attributes.color.needsUpdate=true;
     if(s.t>=s.life){scene.remove(s.mesh);s.mesh.geometry.dispose();s.mesh.material.dispose();streaks.splice(k,1);}}}
-{ // groves of round trees, instanced so hundreds stay cheap
+{ // groves of painterly trees, instanced so hundreds stay cheap
+  // deterministic lump: same geometry reads as hand-painted blobs, not perfect spheres
+  function jumbleGeo(geo,amt,freq,seed){const p=geo.attributes.position;
+    for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+      const n=vnoise(x*freq+seed,(y+z)*freq-seed)-0.5,n2=vnoise(z*freq-seed*1.7,(x-y)*freq+seed)-0.5,k=1+n*amt;
+      p.setXYZ(i,x*k+n2*amt*0.2,y*(1+n*amt*0.7),z*k-n2*amt*0.15);}
+    geo.computeVertexNormals();return geo;}
   const okTree=(x,z)=>{const r=Math.hypot(x,z),h=terrainH(x,z);if(r<17||h<LAKE.y+0.6||h>40)return false;const e=2;return Math.abs(terrainH(x+e,z)-terrainH(x-e,z))+Math.abs(terrainH(x,z+e)-terrainH(x,z-e))<3;};
   const trees=[];
   for(let g=0;g<30;g++){const a=rand(0,Math.PI*2),r=rand(28,190),cx=Math.cos(a)*r,cz=Math.sin(a)*r,n=4+(Math.random()*12|0),spread=rand(5,14);
     for(let k=0;k<n;k++){const x=cx+rand(-spread,spread),z=cz+rand(-spread,spread);if(okTree(x,z))trees.push([x,z,rand(1.1,2.3)]);}}
   for(let k=0;k<30;k++){const a=rand(0,Math.PI*2),r=rand(19,60),x=Math.cos(a)*r,z=Math.sin(a)*r;if(okTree(x,z))trees.push([x,z,rand(1,2)]);}
-  const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14,0.22,1,6),toon(0x6b4a2e),trees.length);
-  const crownGeo=new THREE.SphereGeometry(1,10,8),PUFF=[[0,0,0,1],[0.6,-0.35,0.25,0.72],[-0.55,-0.3,-0.3,0.75],[0.15,0.5,-0.1,0.62],[-0.2,-0.4,0.55,0.6]];
+  const trunkGeo=jumbleGeo(new THREE.CylinderGeometry(0.13,0.24,1,7,3),0.22,1.6,11.3);
+  const trunks=new THREE.InstancedMesh(trunkGeo,toon(0xffffff,0.2),trees.length);
+  const crownGeo=jumbleGeo(new THREE.IcosahedronGeometry(1,2),0.34,1.15,3.7);
+  // organic cluster: tall tuft, wide shoulders, low drooping puffs; no longer a symmetric ball
+  const PUFF=[[0,0.08,0,1],[0.62,-0.28,0.28,0.74],[-0.58,-0.26,-0.3,0.78],[0.18,0.56,-0.12,0.64],[-0.22,-0.36,0.58,0.6],[0.3,-0.42,-0.5,0.55],[-0.05,0.85,0.25,0.42]];
   const crowns=new THREE.InstancedMesh(crownGeo,toon(0xffffff,0.35),trees.length*PUFF.length);
-  const dm=new THREE.Object3D(),c=new THREE.Color();let ci=0;
-  trees.forEach(([x,z,s],i)=>{const y=terrainH(x,z),th=1.2+s*0.9;dm.position.set(x,y+th/2-0.1,z);dm.rotation.set(0,0,0);dm.scale.set(s,th,s);dm.updateMatrix();trunks.setMatrixAt(i,dm.matrix);
-    const hue=rand(0.24,0.3),lt=rand(0.25,0.36),ry=rand(0,6);
-    for(const [dx,dy,dz,k] of PUFF){const ox=dx*Math.cos(ry)-dz*Math.sin(ry),oz=dx*Math.sin(ry)+dz*Math.cos(ry);dm.position.set(x+ox*s*1.3,y+th+s*0.9+dy*s*1.2,z+oz*s*1.3);dm.scale.setScalar(s*1.35*k);dm.updateMatrix();crowns.setMatrixAt(ci,dm.matrix);
-      crowns.setColorAt(ci,c.setHSL(hue,0.5,lt+rand(-0.03,0.04)));ci++;}});
+  const dm=new THREE.Object3D(),c=new THREE.Color(),ct=new THREE.Color();let ci=0;
+  trees.forEach(([x,z,s],i)=>{const y=terrainH(x,z),th=1.2+s*0.9;
+    dm.position.set(x,y+th/2-0.1,z);dm.rotation.set(rand(-0.05,0.05),rand(0,6.28),rand(-0.05,0.05));dm.scale.set(s*rand(0.9,1.1),th,s*rand(0.9,1.1));dm.updateMatrix();trunks.setMatrixAt(i,dm.matrix);
+    trunks.setColorAt(i,ct.setHSL(0.07+rand(-0.015,0.015),rand(0.38,0.5),rand(0.24,0.32)));
+    const hue=rand(0.23,0.3),lt=rand(0.26,0.37),ry=rand(0,6);
+    for(const [dx,dy,dz,k] of PUFF){const ox=dx*Math.cos(ry)-dz*Math.sin(ry),oz=dx*Math.sin(ry)+dz*Math.cos(ry);
+      dm.position.set(x+ox*s*1.35,y+th+s*0.85+dy*s*1.25,z+oz*s*1.35);
+      dm.rotation.set(rand(-0.4,0.4),rand(0,6.28),rand(-0.4,0.4));
+      dm.scale.set(s*1.35*k*rand(0.95,1.25),s*1.05*k*rand(0.85,1.05),s*1.35*k*rand(0.9,1.15));dm.updateMatrix();crowns.setMatrixAt(ci,dm.matrix);
+      // painterly light: sunlit tops go yellow-green, shaded skirts go deep green
+      const lift=THREE.MathUtils.clamp(0.5+dy*0.9,0,1);
+      crowns.setColorAt(ci,c.setHSL(hue+rand(-0.02,0.025),rand(0.45,0.6),lt+(lift-0.5)*0.13+rand(-0.025,0.025)));ci++;}});
+  if(trunks.instanceColor)trunks.instanceColor.needsUpdate=true;
+  if(crowns.instanceColor)crowns.instanceColor.needsUpdate=true;
   shade(trunks);shade(crowns);scene.add(trunks,crowns);
 }
 { // ruins, boulders, grass
   for(let i=0;i<9;i++){const a=i/9*Math.PI*2+0.2,h=rand(1,3.2);const p=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.4,h,8),toon(0xbdb6a8));p.position.set(Math.cos(a)*14,h/2,Math.sin(a)*14);scene.add(shade(p));}
-  // mossy boulders scattered outside the yard
-  const rockGeo=new THREE.IcosahedronGeometry(1,1),rockMat=toon(0x9b978a,0.35),mossMat=toon(0x7f9f48,0.3);
+  // mossy boulders scattered outside the yard — lumpy variants, painterly tints, no gameplay role
+  function boulderGeo(seed,squash){const g=new THREE.IcosahedronGeometry(1,1),p=g.attributes.position;
+    for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+      const n=vnoise(x*1.4+seed,(y+z)*1.4-seed)-0.5,n2=vnoise(z*1.8-seed*2.1,(x-y)*1.8+seed)-0.5,k=1+n*0.5;
+      p.setXYZ(i,x*k+n2*0.14,y*k*squash,z*k-n2*0.12);}
+    g.computeVertexNormals();return g;}
+  const rockGeos=[boulderGeo(4.2,0.82),boulderGeo(17.9,0.95),boulderGeo(31.5,0.7)];
+  const rockTints=[0x9b978a,0x8f8b80,0xa8a094,0x87837a].map(c=>toon(c,0.4));
+  const mossTints=[0x7f9f48,0x6f9240,0x8fae4e].map(c=>toon(c,0.32));
   for(let i=0;i<40;i++){const a=rand(0,Math.PI*2),r=rand(18,90),s=rand(0.5,2.4),g=new THREE.Group();
-    const rk=new THREE.Mesh(rockGeo,rockMat);rk.scale.set(s*rand(1,1.4),s*rand(0.75,1.05),s*rand(0.9,1.25));g.add(rk);
-    const ms=new THREE.Mesh(rockGeo,mossMat);ms.scale.copy(rk.scale).multiplyScalar(0.92);ms.scale.y*=0.45;ms.position.y=rk.scale.y*0.6;g.add(ms);
-    g.position.set(Math.cos(a)*r,terrainH(Math.cos(a)*r,Math.sin(a)*r)+s*0.1,Math.sin(a)*r);g.rotation.y=rand(0,6);scene.add(shade(g));}
+    const rk=new THREE.Mesh(rockGeos[i%3],rockTints[i%4]);rk.scale.set(s*rand(1,1.45),s*rand(0.7,1.0),s*rand(0.9,1.3));
+    rk.rotation.set(rand(-0.25,0.25),rand(0,6),rand(-0.25,0.25));g.add(rk);
+    const ms=new THREE.Mesh(rockGeos[(i+1)%3],mossTints[i%3]);
+    ms.scale.set(rk.scale.x*rand(0.38,0.58),rk.scale.y*rand(0.08,0.15),rk.scale.z*rand(0.35,0.58));
+    ms.position.set(rand(-0.18,0.18)*s,rk.scale.y*rand(0.55,0.7),rand(-0.18,0.18)*s);ms.rotation.y=rand(0,6);g.add(ms);
+    if(i%3===0){const pb=new THREE.Mesh(rockGeos[(i+2)%3],rockTints[(i+1)%4]),ps=s*rand(0.25,0.4);
+      pb.scale.set(ps,ps*0.7,ps);pb.position.set(rand(0.9,1.3)*s*(Math.random()<0.5?-1:1),ps*0.15,rand(-0.6,0.6)*s);pb.rotation.y=rand(0,6);g.add(pb);}
+    g.position.set(Math.cos(a)*r,terrainH(Math.cos(a)*r,Math.sin(a)*r)+s*0.08,Math.sin(a)*r);g.rotation.y=rand(0,6);scene.add(shade(g));}
   // grass and flowers
   const spot=()=>{for(;;){const a=rand(0,Math.PI*2),r=4.15+60*Math.pow(Math.random(),1.15),x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.abs(x+6.5)<1.8&&Math.abs(z+9.5)<1.8)continue;if(terrainH(x,z)<LAKE.y+0.3)continue;return [x,z];}};
   const dm=new THREE.Object3D(),col=new THREE.Color(),NG=LOWEND?24000:56000;
   const grass=new THREE.InstancedMesh(bladeGeo(),grassMat,NG);
   for(let i=0;i<NG;i++){const [x,z]=spot(),s=rand(0.55,1.35);dm.position.set(x,terrainH(x,z),z);dm.rotation.set(0,rand(0,6.28),0);dm.scale.set(s*rand(0.8,1.3),s,s);dm.updateMatrix();grass.setMatrixAt(i,dm.matrix);
-    grass.setColorAt(i,col.setHSL(rand(0.2,0.25),rand(0.6,0.75),rand(0.42,0.55)));}
+    grass.setColorAt(i,col.setHSL(rand(0.23,0.28),rand(0.4,0.56),rand(0.36,0.52)));}
   grass.receiveShadow=!LOWEND;grass.frustumCulled=false;scene.add(grass);
-  const NF=LOWEND?3600:7200,flowers=new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.04,0),basic(0xffffff),NF);
-  for(let i=0;i<NF;i++){const [x,z]=spot();dm.position.set(x,terrainH(x,z)+rand(0.12,0.32),z);dm.rotation.set(0,0,0);dm.scale.set(1,1,1);dm.updateMatrix();flowers.setMatrixAt(i,dm.matrix);
+  const petals=(()=>{const v=[];for(let j=0;j<5;j++){const a=j*Math.PI*2/5,b=(j+0.5)*Math.PI*2/5,c=(j+1)*Math.PI*2/5;v.push(0,0,0,Math.cos(a)*0.035,0,Math.sin(a)*0.035,Math.cos(b)*0.075,0.012,Math.sin(b)*0.075,0,0,0,Math.cos(b)*0.075,0.012,Math.sin(b)*0.075,Math.cos(c)*0.035,0,Math.sin(c)*0.035);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));return g;})();
+  const NF=LOWEND?3600:7200,flowers=new THREE.InstancedMesh(petals,basic(0xffffff,{side:THREE.DoubleSide}),NF);
+  for(let i=0;i<NF;i++){const [x,z]=spot();dm.position.set(x,terrainH(x,z)+rand(0.12,0.32),z);dm.rotation.set(rand(-0.3,0.3),rand(0,6.28),rand(-0.3,0.3));dm.scale.setScalar(rand(0.7,1.3));dm.updateMatrix();flowers.setMatrixAt(i,dm.matrix);
     flowers.setColorAt(i,col.set([0xffffff,0xffffff,0xfff6d8,0xffcf3a,0xffb52e,0x9fb8ff][i%6]));}
   scene.add(flowers);
 }
@@ -282,7 +319,7 @@ const MN=90,mPos=new Float32Array(MN*3),mSeed=[];for(let i=0;i<MN;i++)mSeed.push
 const motes=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(mPos,3)),new THREE.PointsMaterial({size:0.07,map:dotTex,color:0xfff3b8,transparent:true,opacity:0.75,depthWrite:false,blending:THREE.AdditiveBlending}));
 motes.frustumCulled=false;scene.add(motes);
 function updateScenery(dt){cloudRig.rotation.y+=dt*0.004;grassTime.value=clockT;updateStreaks(dt);
-  for(const [mesh,phase,size] of lakeRipples){const k=(clockT*0.12+phase)%1;mesh.scale.setScalar(size*(0.7+k*0.6));}
+  for(const [mesh,phase,size] of lakeRipples){const k=(clockT*0.12+phase)%1;mesh.scale.set(size*(0.7+k*0.6),size*0.13*(0.7+k*0.6),1);}
   for(let i=0;i<MN;i++){const m=mSeed[i],t=clockT*m[4]+m[3];mPos[i*3]=m[0]+Math.sin(t)*1.2;mPos[i*3+1]=m[1]+Math.sin(t*1.7)*0.4;mPos[i*3+2]=m[2]+Math.cos(t*0.8)*1.2;}
   motes.geometry.attributes.position.needsUpdate=true;
   if(flashT>0){flashT-=dt;flashLight.intensity=flashI*Math.max(0,flashT/flashDur);}}
