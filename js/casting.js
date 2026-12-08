@@ -1,0 +1,319 @@
+// The rune rings: casting state, ring building, picking, aiming and releasing a spell.
+// ---------- casting
+const cast = {
+  active: false,
+  anchor: new V3(),
+  verbs: [],
+  level: "verb",
+  modIdx: null,
+  ring: null,
+  lock: 0,
+  hover: -1,
+  lastEmit: new V3(),
+};
+const label = makeTextPlane(0.44, 0.1, 1024, 232);
+scene.add(label.mesh);
+label.mesh.visible = false;
+let labelT = 0;
+const laser = new THREE.Line(
+  new THREE.BufferGeometry().setFromPoints([new V3(), new V3()]),
+  new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }),
+);
+laser.frustumCulled = false;
+laser.visible = false;
+scene.add(laser);
+const reticle = new THREE.Mesh(
+  new THREE.RingGeometry(0.1, 0.14, 32),
+  basic(0xffffff, { transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false }),
+);
+reticle.renderOrder = 998;
+reticle.visible = false;
+scene.add(reticle);
+const toast = $("toast");
+let toastT = 0;
+function showMsg(a, color, b = "") {
+  const g = label.g;
+  g.clearRect(0, 0, 1024, 232);
+  g.fillStyle = "rgba(14,18,36,.8)";
+  g.beginPath();
+  g.roundRect ? g.roundRect(8, 8, 1008, 216, 40) : g.rect(8, 8, 1008, 216);
+  g.fill();
+  g.fillStyle = color;
+  g.font = "700 64px system-ui,sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(a, 512, b ? 84 : 116, 980);
+  if (b) {
+    g.fillStyle = "#dfe4ff";
+    g.font = "400 44px system-ui,sans-serif";
+    g.fillText(b, 512, 166, 980);
+  }
+  label.tex.needsUpdate = true;
+  label.mesh.visible = renderer.xr.isPresenting;
+  labelT = 2.6;
+  toast.textContent = b ? a + " — " + b : a;
+  toast.style.opacity = 1;
+  toastT = 2.6;
+}
+function handPos(out) {
+  return cast.hand === "mouse" ? mouseHand(out) : cast.hand.getWorldPosition(out);
+}
+function curColor() {
+  return cast.verbs.length ? VC[cast.verbs[cast.verbs.length - 1]] : "#ffffff";
+}
+function knownMods() {
+  const k = comboKey(cast.verbs),
+    sp = SPELLS[k];
+  return sp && discovered.has(k) ? sp : null;
+}
+function buildRing() {
+  if (cast.ring) {
+    scene.remove(cast.ring);
+    cast.ring.traverse((o) => {
+      if (o.material) o.material.dispose();
+    });
+  }
+  const slots = new Array(6).fill(null);
+  if (cast.level === "verb")
+    VERBS.forEach((v, i) => (slots[i] = { glyph: v, label: v, color: VC[v], off: cast.verbs.includes(v) }));
+  else if (cast.level === "mod") {
+    const sp = knownMods(),
+      col = curColor();
+    if (sp) sp.mods.forEach((m, i) => (slots[MOD_SLOTS[i]] = { glyph: "dot", label: m.name, color: col }));
+    else MOD_SLOTS.forEach((s) => (slots[s] = { glyph: "?", label: "", color: "#c9c4ff" }));
+    if (cast.verbs.length < 3) slots[3] = { glyph: "Return", label: "Chain", color: "#ffffff" };
+  }
+  const grp = new THREE.Group();
+  grp.userData.born = clockT;
+  grp.userData.meshes = [];
+  const center = new THREE.Mesh(
+    new THREE.RingGeometry(0.01, 0.016, 24),
+    basic(curColor(), { transparent: true, depthTest: false, depthWrite: false }),
+  );
+  center.renderOrder = 999;
+  grp.add(center);
+  const guide = new THREE.Mesh(
+    new THREE.RingGeometry(SELECT_R - 0.0015, SELECT_R + 0.0015, 48),
+    basic(0xffffff, { transparent: true, opacity: 0, depthTest: false, depthWrite: false }),
+  );
+  guide.renderOrder = 999;
+  grp.add(guide);
+  grp.userData.guide = guide;
+  const geo = new THREE.PlaneGeometry(SLOT_SIZE, SLOT_SIZE);
+  slots.forEach((s, i) => {
+    if (!s) {
+      grp.userData.meshes.push(null);
+      return;
+    }
+    const m = new THREE.Mesh(
+      geo,
+      basic(0xffffff, {
+        map: slotTexture(s.glyph, s.label, s.color),
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        opacity: 0,
+      }),
+    );
+    const a = (i * Math.PI) / 3;
+    m.position.set(Math.sin(a) * SLOT_R, Math.cos(a) * SLOT_R, 0);
+    m.renderOrder = 1000;
+    m.userData.base = s.off ? 0.22 : 1;
+    grp.add(m);
+    grp.userData.meshes.push(m);
+  });
+  grp.position.copy(cast.anchor);
+  scene.add(grp);
+  cast.ring = grp;
+}
+function startCast(h) {
+  releaseTether();
+  Object.assign(cast, {
+    active: true,
+    hand: h,
+    verbs: [],
+    level: "verb",
+    modIdx: null,
+    lock: 0,
+    hover: -1,
+  });
+  handPos(cast.anchor);
+  cast.lastEmit.copy(cast.anchor);
+  buildRing();
+  sndOpen();
+  pulse(h, 0.2, 15);
+}
+function pathText() {
+  let s = cast.verbs.join(" › ");
+  if (cast.level === "verb" && cast.verbs.length) s += " › …";
+  if (cast.level === "done") {
+    const sp = knownMods();
+    s += " · " + (sp ? sp.mods[cast.modIdx].name : "?");
+  }
+  return s;
+}
+function pick(slot, hp) {
+  if (cast.level === "verb") {
+    const v = VERBS[slot];
+    if (cast.verbs.includes(v)) return;
+    cast.verbs.push(v);
+    cast.level = "mod";
+  } else if (cast.level === "mod") {
+    if (slot === 3 && cast.verbs.length < 3) {
+      cast.level = "verb";
+    } else {
+      const mi = MOD_SLOTS.indexOf(slot);
+      if (mi < 0) return;
+      const sp = knownMods();
+      if (sp && mi >= sp.mods.length) return;
+      cast.modIdx = mi;
+      cast.level = "done";
+    }
+  } else return;
+  sndPick(slot, cast.verbs.length - 1);
+  pulse(cast.hand, 0.45, 25);
+  cast.anchor.copy(hp);
+  cast.lock = 0.1;
+  buildRing();
+  showMsg(pathText(), curColor());
+  labelT = 99;
+}
+function updateCast(dt) {
+  const hp = handPos(new V3());
+  if (cast.lock > 0) {
+    cast.lock -= dt;
+    cast.anchor.copy(hp);
+  }
+  const r = cast.ring;
+  r.position.copy(cast.anchor);
+  r.quaternion.copy(camera.getWorldQuaternion(tq));
+  const local = hp.clone().sub(cast.anchor).applyQuaternion(r.quaternion.clone().invert());
+  const d = Math.hypot(local.x, local.y);
+  let a = Math.atan2(local.x, local.y);
+  if (a < 0) a += Math.PI * 2;
+  const slot = Math.round(a / (Math.PI / 3)) % 6;
+  const vis = alwaysRings ? 1 : THREE.MathUtils.clamp((clockT - r.userData.born - RING_DELAY) / 0.12, 0, 1);
+  r.userData.meshes.forEach((m, i) => {
+    if (!m) return;
+    m.material.opacity = m.userData.base * vis;
+    m.scale.setScalar(i === slot && d > 0.025 ? 1.28 : 1);
+  });
+  r.userData.guide.material.opacity = 0.25 * vis;
+  if (d > SELECT_R && cast.lock <= 0 && cast.level !== "done") pick(slot, hp);
+  if (hp.distanceTo(cast.lastEmit) > 0.012) {
+    burst(hp, curColor(), 2, 0.08, 0.7, 0, 0.15);
+    cast.lastEmit.copy(hp);
+  }
+  label.mesh.position.copy(hp).add(new V3(0, 0.13, 0));
+  if (cast.verbs.length) {
+    const src = aimSource();
+    const c = makeCtx(src);
+    const g = laser.geometry.attributes.position;
+    g.setXYZ(0, src.pos.x, src.pos.y, src.pos.z);
+    g.setXYZ(1, c.point.x, c.point.y, c.point.z);
+    g.needsUpdate = true;
+    laser.material.color.set(curColor());
+    laser.visible = true;
+    reticle.position.copy(c.point).addScaledVector(c.normal, 0.02);
+    reticle.lookAt(c.point.clone().add(c.normal));
+    reticle.material.color.set(curColor());
+    reticle.visible = true;
+  }
+}
+function aimSource() {
+  if (cast.hand === "mouse" || !renderer.xr.isPresenting) return camRay();
+  const o = controllers.find((c) => c !== cast.hand && c.userData.connected);
+  return ctrlRay(o || cast.hand);
+}
+const raycaster = new THREE.Raycaster();
+function makeCtx(src) {
+  raycaster.set(src.pos, src.dir);
+  raycaster.far = 70;
+  const hits = raycaster.intersectObjects(rayTargets, true);
+  const c = {
+    origin: src.pos,
+    dir: src.dir,
+    ref: src.ref,
+    body: null,
+    creation: null,
+    normal: new V3(0, 1, 0),
+    point: null,
+  };
+  for (const h of hits) {
+    let o = h.object,
+      skip = false;
+    while (o) {
+      if (o.userData.body) {
+        if (o.userData.body === tethered) skip = true;
+        else c.body = o.userData.body;
+        break;
+      }
+      if (o.userData.creation) {
+        c.creation = o.userData.creation;
+        break;
+      }
+      o = o.parent;
+    }
+    if (skip) {
+      c.body = null;
+      continue;
+    }
+    c.point = h.point.clone();
+    if (h.face) c.normal = h.face.normal.clone().transformDirection(h.object.matrixWorld);
+    break;
+  }
+  if (!c.point) {
+    c.point = src.pos.clone().addScaledVector(src.dir, 14);
+    if (src.dir.y < -0.01) {
+      const t = -src.pos.y / src.dir.y;
+      if (t > 0 && t < 70) c.point = src.pos.clone().addScaledVector(src.dir, t);
+    }
+  }
+  return c;
+}
+function endCast() {
+  cast.active = false;
+  if (cast.ring) {
+    scene.remove(cast.ring);
+    cast.ring = null;
+  }
+  laser.visible = false;
+  reticle.visible = false;
+  labelT = 2.6;
+  if (!cast.verbs.length) {
+    label.mesh.visible = false;
+    return;
+  }
+  const c = makeCtx(aimSource());
+  const hp = handPos(new V3());
+  const k = comboKey(cast.verbs),
+    sp = SPELLS[k];
+  if (!sp) {
+    burst(hp, 0x9aa0b5, 26, 2.2, 0.6, 1);
+    burst(hp, 0xffd27a, 10, 3, 0.35);
+    sndFizzle();
+    pulse(cast.hand, 0.8, 120);
+    showMsg("Fizzle", "#b8bdd6", FIZZLE[k] || "The runes slip apart.");
+    return;
+  }
+  const mod = sp.mods[(cast.modIdx ?? 0) % sp.mods.length];
+  const note = mod.fn(c) || "";
+  sndCast(cast.verbs, c.point);
+  flash(c.point, curColor());
+  glow(c.point, curColor(), 1.6);
+  glow(hp, curColor(), 0.5, 0.25);
+  const isNew = !discovered.has(k);
+  if (isNew) {
+    discovered.add(k);
+    saveFound();
+    drawBook();
+    sndNew();
+  }
+  pulse(cast.hand, 0.9, 60);
+  burst(hp, curColor(), 20, 1.5, 0.5);
+  showMsg(
+    sp.name + " · " + mod.name,
+    curColor(),
+    isNew ? "New spell discovered!" + (note ? " " + note : "") : note,
+  );
+}

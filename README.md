@@ -4,6 +4,30 @@ Rune Rings: a WebXR prototype of a radial "verb" magic system for VR.
 
 Hold the trigger and drag your hand into a rune to pick a verb (Force, Bind, Shape, Reveal, Create, Break), drag again to pick its form, or drag down into **Chain** to add another verb (up to three). Release to cast; your other hand aims. Combos are hidden: some fizzle, and blank stone slabs in the yard show recipes when hit with Reveal.
 
-Open `index.html` over HTTPS in the Quest browser and press **Enter VR**. It also runs on desktop with a mouse.
+Play it at https://camodeny.github.io/magic_game_thing/ in the Quest browser and press **Enter VR**. It also runs on desktop with a mouse.
+
+## Code layout
+
+There is no build step. `index.html` loads three.js r128 from a CDN, then the game scripts in `js/` in order. They are plain (non-module) scripts sharing one global scope, so code that runs while a file loads can only use what earlier files declare.
+
+| File | What it holds |
+| --- | --- |
+| `js/config.js` | Verbs and colours, ring layout, practice-yard layout |
+| `js/render.js` | Renderer, scene, sun and shadows, toon shading |
+| `js/sky.js` | Sky dome, sun disc, clouds |
+| `js/terrain.js` | Terrain height function, ground mesh, height sampling |
+| `js/landmarks.js` | Lake and shore, observatory, gateway arch, plaza, stepping stones |
+| `js/vegetation.js` | Wind, grass, trees, boulders, flowers, per-frame scenery update |
+| `js/solids.js` | Static solids to stand on, the high ledge |
+| `js/effects.js` | Particles and timed effects |
+| `js/audio.js` | Synthesized, spatialized sound |
+| `js/bodies.js` | Physics bodies, Shape reshaping, creations |
+| `js/spellbook.js` | Rune glyphs, spellbook, hidden murals |
+| `js/spells.js` | The spell table: what every verb and combo does |
+| `js/input.js` | Tether and grapple, controllers, mouse and keyboard |
+| `js/casting.js` | The rune rings and casting flow |
+| `js/main.js` | Page buttons and the frame loop |
+
+Format with `npx prettier --write .`.
 
 Every spell is a placeholder for playtesting the feel of the rings.

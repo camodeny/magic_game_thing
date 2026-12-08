@@ -1,0 +1,177 @@
+/* VOICE occasion: a playable game prototype
+   IDEA a wizard's practice yard at dawn
+   PICTURE the 3D yard itself, full bleed
+   COLOUR meadow green and sky blue, one colour per verb rune
+   TYPE system sans
+   LAYOUT canvas fills the screen; small foldable card top-left, toast at the bottom */
+:root {
+  color-scheme: light dark;
+  --card: light-dark(rgba(255, 255, 255, 0.93), rgba(16, 20, 34, 0.92));
+  --ink: light-dark(#14182a, #eef1ff);
+  --muted: light-dark(#4a5170, #b0b8dc);
+  --edge: light-dark(rgba(20, 24, 42, 0.16), rgba(255, 255, 255, 0.16));
+  --accent: #e8702a;
+  --bg: #a8d4f0;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    15px/1.45 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  overflow: hidden;
+}
+#stage {
+  position: fixed;
+  inset: 0;
+}
+#stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.card {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: max(16px, env(safe-area-inset-left, 0px));
+  width: min(370px, calc(100vw - 32px));
+  max-height: calc(100% - 90px);
+  overflow: auto;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 12px 16px;
+  backdrop-filter: blur(8px);
+}
+.card summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.card summary::after {
+  content: "Hide";
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.card details:not([open]) summary::after {
+  content: "Show";
+}
+.card p {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.card h3 {
+  margin: 12px 0 4px;
+  font-size: 14px;
+}
+.card ul {
+  margin: 4px 0;
+  padding-left: 18px;
+  font-size: 14px;
+}
+.card li {
+  margin: 2px 0;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  align-items: center;
+}
+button {
+  font: inherit;
+  font-size: 14px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--edge);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  min-height: 40px;
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+}
+input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+.note {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+kbd {
+  font:
+    12px ui-monospace,
+    monospace;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  padding: 0 5px;
+}
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 10px 16px;
+  font-weight: 600;
+  max-width: calc(100vw - 32px);
+  text-align: center;
+  transition: opacity 0.3s;
+}
+#cross {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
