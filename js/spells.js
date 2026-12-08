@@ -90,6 +90,7 @@ function lightBlock(w, h, d, gp, yaw = 0, life = 20) {
   const s = addSolid(m, false);
   addCreation({ mesh: m, solid: s, life });
   rise(m, gp.y + h / 2, 0.35, s);
+  comboSeal("construct", gp, Math.max(w, d), 0.7);
   burst(gp, VC.Create, 24, 2.5, 0.7, 1.5);
   sndConjure(gp);
   return m;
@@ -99,6 +100,17 @@ function bolt(from, vel, color, onHit, size = 0.09, grav = 0) {
   m.position.copy(from);
   const halo = new THREE.Sprite(glowMat(color, 0.8));
   halo.scale.setScalar(size * 7);
+  const streak = new THREE.Mesh(
+    new THREE.ConeGeometry(size * 1.4, size * 17, 8),
+    basic(color, {
+      transparent: true,
+      opacity: 0.68,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  const backward = new V3();
+  m.add(streak);
   m.add(halo);
   scene.add(m);
   let life = 3;
@@ -106,6 +118,9 @@ function bolt(from, vel, color, onHit, size = 0.09, grav = 0) {
     life -= dt;
     vel.y -= grav * dt;
     m.position.addScaledVector(vel, dt);
+    backward.copy(vel).normalize().negate();
+    streak.position.copy(backward).multiplyScalar(size * 8.5);
+    streak.quaternion.setFromUnitVectors(UP, backward);
     burst(m.position, color, 1, 0.3, 0.35, 0, 0.2);
     let hit = null;
     for (const b of bodies)
@@ -119,6 +134,8 @@ function bolt(from, vel, color, onHit, size = 0.09, grav = 0) {
       m.geometry.dispose();
       m.material.dispose();
       halo.material.dispose();
+      streak.geometry.dispose();
+      streak.material.dispose();
       if (life > 0) {
         sndHit(m.position);
         glow(m.position, color, 0.9, 0.25);
@@ -450,6 +467,11 @@ const SPELLS = {
           c.body.tether = 12;
           c.body.hold = 0;
           c.body.float = 0;
+          tetherFilament(
+            () => bpos(c),
+            () => refRay(c.ref).pos,
+            () => tethered === c.body && !c.body.dead,
+          );
           burst(bpos(c), VC.Bind, 30, 2);
           return "Swing it, then press trigger to throw";
         },
@@ -464,7 +486,7 @@ const SPELLS = {
         name: "Ring",
         fn: (c) => {
           const gp = groundPoint(c);
-          wave(gp, VC.Shape, 5, 0.7);
+          comboSeal("fault", gp, 6.4, 0.72);
           after(0.12, () => wave(gp, VC.Force, 5, 0.7));
           burst(gp, 0xd9a35b, 60, 5, 1, 2);
           area(gp, 5, (b, d) =>
@@ -486,6 +508,7 @@ const SPELLS = {
             after(i * 0.07, () => {
               const p = me.clone().addScaledVector(d, 1.5 + i * 0.9);
               p.y = groundAt(p.x, p.z, me.y);
+              comboSeal("fault", p, 1.9, 0.32);
               burst(p, 0xd9a35b, 14, 3, 0.7, 2);
               area(p, 1.1, (b) => shove(b, d.clone().multiplyScalar(3).setY(8)));
             });
@@ -542,7 +565,8 @@ const SPELLS = {
         fn: (c) => {
           const p = c.body ? bpos(c).clone() : c.point.clone();
           if (c.body) shatter(c.body);
-          wave(new V3(p.x, groundAt(p.x, p.z, p.y), p.z), VC.Break, 3.5, 0.5);
+          comboSeal("detonate", new V3(p.x, groundAt(p.x, p.z, p.y), p.z), 4.4, 0.55);
+          glow(p, 0xff5d81, 3.4, 0.32);
           burst(p, VC.Break, 70, 6, 0.9, 1);
           burst(p, VC.Force, 40, 4, 0.7);
           area(p, 3.5, (b, d) =>
@@ -577,6 +601,7 @@ const SPELLS = {
             b.hold = 9;
             b.vel.set(0, 0, 0);
           });
+          comboSeal("cage", gp, 1.35, 0.85);
           burst(gp, VC.Bind, 40, 2.5, 0.8, 1);
         },
       },
@@ -623,7 +648,7 @@ const SPELLS = {
             b.hold = b.float = b.wellT = 0;
           });
           releaseTether();
-          wave(groundPoint(c), "#ffffff", 8, 0.9);
+          comboSeal("dispel", groundPoint(c), 9.6, 0.95);
           burst(p, 0xffffff, 50, 4, 0.9, 1);
         },
       },
@@ -656,12 +681,22 @@ function grappleTo(c) {
   if (to.distanceTo(player.position) > 30) return "Too far";
   grap = { from: player.position.clone(), to, t: 0, dur: 0.35 + to.distanceTo(player.position) * 0.025 };
   burst(c.point, VC.Bind, 30, 2);
+  const grapple = grap;
+  tetherFilament(
+    () => c.point,
+    () => refRay(c.ref).pos,
+    () => grap === grapple,
+  );
   sndZip(grap.dur);
 }
 function wisp(c) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), basic(0xfff6a0));
   m.position.copy(c.origin).addScaledVector(c.dir, 0.4);
   scene.add(m);
+  const orbit = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.022, 6, 36), basic(0xffcf78));
+  const lantern = new THREE.Sprite(glowMat(0xffc866, 0.68));
+  lantern.scale.setScalar(1.1);
+  m.add(orbit, lantern);
   const target = murals
     .filter((x) => !x.revealed)
     .sort((a, b) => a.front.distanceTo(m.position) - b.front.distanceTo(m.position))[0];
@@ -671,6 +706,7 @@ function wisp(c) {
     ot = 0;
   addFx((dt) => {
     t += dt;
+    orbit.rotation.set(t * 2.8, t * 3.7, 0);
     burst(m.position, 0xfff6a0, 1, 0.2, 0.6, 0, 0.1);
     if (phase === "seek") {
       const d = goal.clone().sub(m.position),
@@ -687,7 +723,9 @@ function wisp(c) {
         goal.z + Math.sin(ot * 3) * 0.6,
       );
       if (ot > 6) {
-        scene.remove(m);
+        removeSpellVisual(orbit);
+        lantern.material.dispose();
+        removeSpellVisual(m);
         burst(m.position, 0xfff6a0, 30, 2);
         return false;
       }
@@ -699,6 +737,9 @@ function wisp(c) {
 function meteor(c) {
   const gp = groundPoint(c);
   const start = gp.clone().add(new V3(5, 26, -4));
+  const impact = gp.clone().setY(gp.y + 0.7);
+  const trailDirection = start.clone().sub(impact).normalize();
+  const flame = meteorFlame(trailDirection);
   const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 0), toon(0x8a7f74));
   m.material.emissive = new THREE.Color(0x662200);
   m.position.copy(start);
@@ -708,11 +749,14 @@ function meteor(c) {
   addFx((dt) => {
     t += dt / 0.9;
     const k = Math.min(1, t);
-    m.position.lerpVectors(start, gp.clone().setY(gp.y + 0.7), k * k);
+    m.position.lerpVectors(start, impact, k * k);
+    flame.position.copy(m.position).addScaledVector(trailDirection, 2.8);
+    flame.material.uniforms.phase.value = k;
     m.rotation.x += dt * 4;
     burst(m.position, 0xff8a3d, 4, 1.2, 0.6, 1, 0.3);
     if (k < 1) return true;
-    scene.remove(m);
+    removeSpellVisual(m);
+    removeSpellVisual(flame);
     sndBoom(gp);
     flash(gp, 0xff8a3d, 6, 0.9);
     glow(gp.clone().setY(gp.y + 1), 0xffb060, 9, 0.5);
@@ -748,10 +792,12 @@ function well(c) {
   );
   ring.position.copy(center);
   scene.add(ring);
+  const spiral = wellSpiral(center);
   let t = 0;
   sndWell(center);
   addFx((dt) => {
     t += dt;
+    spiral.update(t);
     core.scale.setScalar(1 + Math.sin(t * 10) * 0.15);
     ring.rotation.x += dt * 3;
     ring.rotation.y += dt * 2;
@@ -770,7 +816,9 @@ function well(c) {
       p = center.clone().add(new V3(Math.cos(a) * 5, rand(-1, 1.5), Math.sin(a) * 5));
     burst(p, 0x8a6bff, 1, 0.1, 0.8, 0, 0);
     if (t < 4.5) return true;
-    scene.remove(core, ring);
+    removeSpellVisual(core);
+    removeSpellVisual(ring);
+    spiral.dispose();
     VSND.Force(center, 0);
     flash(center, 0x8a6bff, 3, 0.5);
     wave(center.clone().setY(center.y - 1.3), "#8a6bff", 4, 0.6);

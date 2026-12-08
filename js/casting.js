@@ -81,7 +81,7 @@ function buildRing() {
       col = curColor();
     if (sp) sp.mods.forEach((m, i) => (slots[MOD_SLOTS[i]] = { glyph: "dot", label: m.name, color: col }));
     else MOD_SLOTS.forEach((s) => (slots[s] = { glyph: "?", label: "", color: "#c9c4ff" }));
-    if (cast.verbs.length < 3) slots[3] = { glyph: "Return", label: "Chain", color: "#ffffff" };
+    if (cast.verbs.length === 1) slots[3] = { glyph: "Return", label: "Chain", color: "#ffffff" };
   }
   const grp = new THREE.Group();
   grp.userData.born = clockT;
@@ -298,6 +298,7 @@ function endCast() {
   }
   const mod = sp.mods[(cast.modIdx ?? 0) % sp.mods.length];
   const note = mod.fn(c) || "";
+  if (cast.verbs.length === 1) playVerbVisual(cast.verbs[cast.verbs.length - 1], c);
   sndCast(cast.verbs, c.point);
   flash(c.point, curColor());
   glow(c.point, curColor(), 1.6);
