@@ -194,19 +194,20 @@ const lakeTime={value:0};
 const waterTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#b0d8df';g.fillRect(0,0,256,256);
  for(let i=0;i<260;i++){const x=rand(0,256),y=rand(0,256),w=rand(4,25);g.strokeStyle=i%3?'rgba(242,255,249,0.17)':'rgba(209,241,235,0.09)';g.lineWidth=rand(0.5,2);g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+w*0.5,y+rand(-2,2),x+w,y);g.stroke();}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);return t;})();
 { // Water is pale over the shallows and deepens toward the basin.
-  const radius=LAKE.r*1.25,rings=30,segments=96,positions=[],uvs=[],colors=[],indices=[];
+  const radius=LAKE.r*1.25,rings=30,segments=96,positions=[],uvs=[],colors=[],depths=[],indices=[];
   const shallow=new THREE.Color(0x8fc7bb),deep=new THREE.Color(0x2d7895),color=new THREE.Color();
   for(let r=0;r<=rings;r++){const d=radius*r/rings;for(let i=0;i<=segments;i++){const a=i/segments*Math.PI*2,x=Math.cos(a)*d,z=Math.sin(a)*d;
-    positions.push(x,z,0);uvs.push(x/(radius*2)+0.5,z/(radius*2)+0.5);const depth=LAKE.y-terrainH(LAKE.x+x,LAKE.z-z);color.copy(shallow).lerp(deep,sstep(0.15,3.2,depth));colors.push(color.r,color.g,color.b);}}
+    positions.push(x,z,0);uvs.push(x/(radius*2)+0.5,z/(radius*2)+0.5);const depth=LAKE.y-terrainH(LAKE.x+x,LAKE.z-z);color.copy(shallow).lerp(deep,sstep(0.15,3.2,depth));colors.push(color.r,color.g,color.b);depths.push(depth);}}
   for(let r=0;r<rings;r++)for(let i=0;i<segments;i++){const n=r*(segments+1)+i;indices.push(n,n+1,n+segments+1,n+1,n+segments+2,n+segments+1);}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();
-  const mat=new THREE.MeshToonMaterial({color:0xffffff,map:waterTex,gradientMap:gradTex,vertexColors:true,side:THREE.DoubleSide});mat.userData.rim=0.35;
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setAttribute('lakeDepth',new THREE.Float32BufferAttribute(depths,1));g.setIndex(indices);g.computeVertexNormals();
+  const mat=new THREE.MeshToonMaterial({color:0xffffff,map:waterTex,gradientMap:gradTex,vertexColors:true,side:THREE.DoubleSide,transparent:true,depthWrite:false});mat.userData.rim=0.35;
   mat.onBeforeCompile=function(sh){celShader.call(this,sh);sh.uniforms.uLakeTime=lakeTime;
-    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vLakeCoord;').replace('#include <begin_vertex>','#include <begin_vertex>\nvLakeCoord=position.xy;');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vLakeCoord; uniform float uLakeTime;').replace('#include <output_fragment>',`float horizon=pow(1.0-abs(dot(normalize(vViewPosition),normalize(normal))),3.0);
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vLakeCoord; varying float vLakeDepth; attribute float lakeDepth;').replace('#include <begin_vertex>','#include <begin_vertex>\nvLakeCoord=position.xy; vLakeDepth=lakeDepth;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vLakeCoord; varying float vLakeDepth; uniform float uLakeTime;').replace('#include <output_fragment>',`float horizon=pow(1.0-abs(dot(normalize(vViewPosition),normalize(normal))),3.0);
       vec2 q=vLakeCoord;float wave=sin(q.y*1.9+sin(q.x*.27+uLakeTime*.27)*1.5-uLakeTime*.55)*sin(q.x*.6+q.y*.5+uLakeTime*.18);
       float glint=smoothstep(.65,.9,wave);float bands=pow(max(0.0,sin(q.y*2.8+sin(q.x*.5+uLakeTime*.35)*1.1-uLakeTime*.45)),7.0);
       float path=exp(-pow((q.x-3.0+sin(q.y*.18+uLakeTime*.18)*.6)/3.5,2.0));
+      float shore=1.0-smoothstep(.0,.9,vLakeDepth);diffuseColor.a*=smoothstep(-.25,.8,vLakeDepth);outgoingLight=mix(outgoingLight,vec3(.65,.82,.74),shore*.2);
       vec3 reflectedWorld=inverseTransformDirection(reflect(-normalize(vViewPosition),normalize(normal)),viewMatrix);
       float skyHeight=clamp(reflectedWorld.y*.5+.5,0.0,1.0);vec3 skyTint=mix(vec3(.58,.74,.75),vec3(.38,.62,.78),skyHeight);
       float sunSpark=pow(max(dot(normalize(reflectedWorld),normalize(vec3(.52,.74,.42))),0.0),80.0);
