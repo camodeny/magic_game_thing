@@ -458,7 +458,7 @@ function updateScenery(dt) {
     z = player.position.z,
     y = terrainH(x, z);
   sun.target.position.set(x, y, z);
-  sun.position.set(x + 10, y + 13, z + 7);
+  sun.position.copy(sun.target.position).add(daylight.sunOffset);
   cloudRig.rotation.y += dt * 0.004;
   waterTex.offset.set(clockT * 0.006, clockT * 0.002);
   lakeTime.value = clockT;

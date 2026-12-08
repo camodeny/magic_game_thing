@@ -1,44 +1,34 @@
 // Sky dome, sun disc and drifting cloud banks.
 {
-  // sky dome
-  const g = new THREE.SphereGeometry(600, 32, 16),
-    p = g.attributes.position,
-    col = [];
-  const top = new THREE.Color(0x568ec3),
-    bot = new THREE.Color(0xd5e4e1);
-  for (let i = 0; i < p.count; i++) {
-    const t = Math.pow(THREE.MathUtils.clamp((p.getY(i) / 600) * 1.6 + 0.02, 0, 1), 0.6);
-    const c = bot.clone().lerp(top, t);
-    col.push(c.r, c.g, c.b);
-  }
-  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  const sky = new THREE.Mesh(
-    g,
-    new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      side: THREE.BackSide,
-      fog: false,
-      depthWrite: false,
-    }),
-  );
+  const material = new THREE.ShaderMaterial({
+    uniforms: daylightUniforms,
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: `
+      varying vec3 skyRay;
+      void main() {
+        skyRay = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      varying vec3 skyRay;
+      ${daylightGLSL}
+      void main() {
+        vec3 direction = normalize(skyRay);
+        float alignment = dot(direction, sunDirection);
+        float disc = smoothstep(0.99955, 0.99968, alignment);
+        gl_FragColor = vec4(mix(daylightSky(direction), vec3(1.0, 0.91, 0.70), disc), 1.0);
+        #include <tonemapping_fragment>
+        #include <encodings_fragment>
+      }`,
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 48, 24), material);
   sky.renderOrder = -1;
   scene.add(sky);
 }
 const cloudRig = new THREE.Group();
 scene.add(cloudRig);
 {
-  // sun disc and drifting clouds
-  const dir = sun.position.clone().normalize();
-  for (const [sz, op, col] of [
-    [150, 0.55, 0xffe2a8],
-    [46, 1, 0xfff6dc],
-  ]) {
-    const sp = new THREE.Sprite(glowMat(col, op));
-    sp.position.copy(dir).multiplyScalar(560);
-    sp.scale.setScalar(sz);
-    sp.renderOrder = -0.5;
-    scene.add(sp);
-  }
   // Soft layered cloud banks painted into a shared translucent texture.
   const canvas = document.createElement("canvas");
   canvas.width = 512;
@@ -62,7 +52,8 @@ scene.add(cloudRig);
     mat = new THREE.MeshBasicMaterial({
       map: tex,
       transparent: true,
-      opacity: 0.85,
+      color: 0xffe6d7,
+      opacity: 0.72,
       depthWrite: false,
       fog: false,
       side: THREE.DoubleSide,

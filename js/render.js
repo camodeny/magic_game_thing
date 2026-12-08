@@ -12,15 +12,15 @@ $("stage").appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 // Meshes that spell aiming and clicks can hit.
 const rayTargets = [];
-scene.fog = new THREE.Fog(0xc5dbe4, 35, 420);
+scene.fog = new THREE.Fog(daylight.fogColor, 45, 490);
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.03, 700);
 camera.position.set(0, 1.6, 0);
 const player = new THREE.Group();
 player.add(camera);
 scene.add(player);
-scene.add(new THREE.HemisphereLight(0xdcebff, 0x8f9a6e, 0.55));
-const sun = new THREE.DirectionalLight(0xffefcd, 0.7);
-sun.position.set(10, 13, 7);
+scene.add(new THREE.HemisphereLight(0xc3d6ff, 0x777953, 0.65));
+const sun = new THREE.DirectionalLight(daylight.sunColor, 0.85);
+sun.position.copy(daylight.sunOffset);
 scene.add(sun, sun.target);
 sun.castShadow = true;
 sun.shadow.mapSize.set(LOWEND ? 1024 : 2048, LOWEND ? 1024 : 2048);
@@ -116,17 +116,17 @@ float lit=smoothstep(.6,.95,lum/base);
 outgoingLight=mix(outgoingLight*vec3(.76,.86,1.2),outgoingLight*vec3(1.05,1.0,.92),lit);
 float rim=pow(1.0-clamp(dot(nn,nv),0.,1.),3.0);
 outgoingLight+=uRim*rim*(.3+.7*lit)*vec3(1.,.95,.82);}
-#include <output_fragment>`;
+gl_FragColor = vec4( outgoingLight, diffuseColor.a );`;
 function celShader(sh) {
   sh.uniforms.uRim = { value: this.userData.rim ?? 0.32 };
   // A little skylight reaches shadowed surfaces so toon shadows don't become black cutouts.
   const shadow =
     "getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] )";
-  const lighting = THREE.ShaderChunk.lights_fragment_begin.replace(shadow, `mix(0.48, 1.0, ${shadow})`);
+  const lighting = THREE.ShaderChunk.lights_fragment_begin.replace(shadow, `mix(0.34, 1.0, ${shadow})`);
   sh.fragmentShader = sh.fragmentShader
     .replace("#include <lights_fragment_begin>", lighting)
     .replace("uniform vec3 diffuse;", "uniform vec3 diffuse;\nuniform float uRim;")
-    .replace("#include <output_fragment>", CEL_SNIP);
+    .replace("gl_FragColor = vec4( outgoingLight, diffuseColor.a );", CEL_SNIP);
 }
 THREE.MeshToonMaterial.prototype.onBeforeCompile = celShader;
 const basic = (c, o = {}) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, o));

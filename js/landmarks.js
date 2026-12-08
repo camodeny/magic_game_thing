@@ -73,7 +73,7 @@ const waterTex = (() => {
   mat.userData.rim = 0.35;
   mat.onBeforeCompile = function (sh) {
     celShader.call(this, sh);
-    sh.uniforms.uLakeTime = lakeTime;
+    Object.assign(sh.uniforms, daylightUniforms, { uLakeTime: lakeTime });
     sh.vertexShader = sh.vertexShader
       .replace(
         "#include <common>",
@@ -86,20 +86,25 @@ const waterTex = (() => {
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec2 vLakeCoord; varying float vLakeDepth; uniform float uLakeTime;",
+        `#include <common>\nvarying vec2 vLakeCoord; varying float vLakeDepth; uniform float uLakeTime; ${daylightGLSL}`,
       )
       .replace(
-        "#include <output_fragment>",
+        "gl_FragColor = vec4( outgoingLight, diffuseColor.a );",
         `float horizon=pow(1.0-abs(dot(normalize(vViewPosition),normalize(normal))),3.0);
     vec2 q=vLakeCoord;float wave=sin(q.y*1.9+sin(q.x*.27+uLakeTime*.27)*1.5-uLakeTime*.55)*sin(q.x*.6+q.y*.5+uLakeTime*.18);
     float glint=smoothstep(.65,.9,wave);float bands=pow(max(0.0,sin(q.y*2.8+sin(q.x*.5+uLakeTime*.35)*1.1-uLakeTime*.45)),7.0);
     float path=exp(-pow((q.x-3.0+sin(q.y*.18+uLakeTime*.18)*.6)/3.5,2.0));
     float shore=1.0-smoothstep(.0,.9,vLakeDepth);diffuseColor.a*=smoothstep(-.25,.8,vLakeDepth);outgoingLight=mix(outgoingLight,vec3(.65,.82,.74),shore*.2);
-    vec3 reflectedWorld=inverseTransformDirection(reflect(-normalize(vViewPosition),normalize(normal)),viewMatrix);
-    float skyHeight=clamp(reflectedWorld.y*.5+.5,0.0,1.0);vec3 skyTint=mix(vec3(.58,.74,.75),vec3(.38,.62,.78),skyHeight);
-    float sunSpark=pow(max(dot(normalize(reflectedWorld),normalize(vec3(.52,.74,.42))),0.0),80.0);
-    outgoingLight=mix(outgoingLight,skyTint,.12+horizon*.42);outgoingLight+=vec3(.18,.22,.20)*glint*(.35+.65*horizon)+vec3(.25,.28,.24)*bands*path+vec3(.8,.72,.52)*sunSpark;
-    #include <output_fragment>`,
+    vec3 worldView = inverseTransformDirection(normalize(vViewPosition), viewMatrix);
+    vec3 rippleNormal = normalize(vec3(.042*cos(q.x*.9+q.y*2.2-uLakeTime), 1.0,
+      .075*sin(q.y*1.8-q.x*.25+uLakeTime*.85)));
+    vec3 reflectedWorld = reflect(-worldView, rippleNormal);
+    vec3 skyTint = daylightSky(reflectedWorld);
+    float sunSpark = pow(max(dot(reflectedWorld, sunDirection), 0.0), 65.0);
+    outgoingLight = mix(outgoingLight, skyTint, .15+horizon*.56);
+    outgoingLight += vec3(.18,.21,.20)*glint*(.35+.65*horizon)
+      +vec3(.21,.24,.22)*bands*path+vec3(1.0,.72,.46)*sunSpark*.95;
+    gl_FragColor = vec4( outgoingLight, diffuseColor.a );`,
       );
   };
   const w = new THREE.Mesh(g, mat);
@@ -311,6 +316,38 @@ const gateMoteGeometry = new THREE.BufferGeometry(),
   sigil.position.set(0, 7.15, 0.42);
   sigil.rotation.z = Math.PI / 4;
   group.add(sigil);
+  // A thin aurora in the opening uses local space, so it stays fixed in VR.
+  const veil = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.0, 6.65),
+    new THREE.ShaderMaterial({
+      uniforms: { time: lakeTime },
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      vertexShader: `
+      varying vec2 veilUV;
+      void main() {
+        veilUV = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+      fragmentShader: `
+      uniform float time;
+      varying vec2 veilUV;
+      void main() {
+        vec2 p = veilUV;
+        float x = p.x * 2.0 - 1.0;
+        float arch = 0.69 + 0.31 * sqrt(max(0.0, 1.0 - x*x));
+        float edge = smoothstep(0.0, .16, arch - p.y) *
+          smoothstep(0.0, .2, 1.0 - abs(x)) * smoothstep(0.0, .18, p.y);
+        float folds = .5 + .5 * sin(x*19.0 + sin(p.y*5.0-time*.65)*2.5 + time*.3);
+        vec3 color = mix(vec3(.23,.44,.72), vec3(.40,.94,.78), folds);
+        gl_FragColor = vec4(color, edge * (.12 + .27 * folds * folds));
+        #include <encodings_fragment>
+      }`,
+    }),
+  );
+  veil.position.set(0, 3.44, 0);
+  group.add(veil);
   gateMoteGeometry.setAttribute("position", new THREE.BufferAttribute(gateMotePositions, 3));
   const particles = new THREE.Points(
     gateMoteGeometry,
@@ -345,6 +382,7 @@ const gateMoteGeometry = new THREE.BufferGeometry(),
   group.position.set(x, terrainH(x, z), z);
   group.rotation.y = -0.3;
   scene.add(shade(group));
+  veil.castShadow = false;
   for (const side of [-1, 1]) {
     const px = x + Math.cos(-0.3) * side * 2.5,
       pz = z - Math.sin(-0.3) * side * 2.5,
