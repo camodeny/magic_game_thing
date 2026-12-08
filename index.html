@@ -182,7 +182,22 @@ const ground=(()=>{const SZ=1100,N=LOWEND?170:220,g=new THREE.PlaneGeometry(SZ,S
     const e=1.5,dx=terrainH(x+e,z)-terrainH(x-e,z),dz=terrainH(x,z+e)-terrainH(x,z-e),slope=1-2*e/Math.hypot(dx,2*e,dz);
     const n=fbm(x*0.025,z*0.025,3);grassC.setHSL(0.25+n*0.035,0.36+n*0.08,0.34+n*0.13);rock.setHSL(0.58,0.09,0.40+fbm(x*0.03+7,z*0.03,2)*0.15);
     c.copy(grassC).lerp(rock,Math.max(sstep(0.2,0.34,slope),sstep(110,170,h)*sstep(0.1,0.2,slope)));if(Math.hypot(x-LAKE.x,z-LAKE.z)<LAKE.r*1.15&&h<LAKE.y+0.6)c.lerp(new THREE.Color(0xb8a77c),0.7);col.set([c.r,c.g,c.b],i*3);}
-  g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();
+  // Refine only the lake's local terrain cells; the patch boundary interpolates
+  // the original mesh so the high-detail lake blends without cracks.
+  const step=SZ/N,sub=4,ix0=Math.max(0,Math.floor((LAKE.x-42+SZ/2)/step)),ix1=Math.min(N,Math.ceil((LAKE.x+42+SZ/2)/step)),iz0=Math.max(0,Math.floor((LAKE.z-42+SZ/2)/step)),iz1=Math.min(N,Math.ceil((LAKE.z+42+SZ/2)/step));
+  const nx=(ix1-ix0)*sub,nz=(iz1-iz0)*sub,baseCount=p.count,verts=Array.from(p.array),uvs=Array.from(g.attributes.uv.array),cols=Array.from(col),indices=[],baseIndex=g.index.array;
+  for(let iz=0;iz<N;iz++)for(let ix=0;ix<N;ix++){if(ix>=ix0&&ix<ix1&&iz>=iz0&&iz<iz1)continue;const k=(iz*N+ix)*6;for(let t=0;t<6;t++)indices.push(baseIndex[k+t]);}
+  const boundary=(gx,gz)=>{const ix=Math.min(N-1,Math.floor(gx)),iz=Math.min(N-1,Math.floor(gz)),u=gx-ix,v=gz-iz,k=iz*(N+1)+ix;const interp=(a,b,c,d)=>u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);
+    return [interp(p.getY(k),p.getY(k+1),p.getY(k+N+1),p.getY(k+N+2)),0,1,2].map((v0,j)=>j===0?v0:interp(col[k*3+j-1],col[(k+1)*3+j-1],col[(k+N+1)*3+j-1],col[(k+N+2)*3+j-1]));};
+  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const gx=ix0+i/sub,gz=iz0+j/sub,x=-SZ/2+gx*step,z=-SZ/2+gz*step,edge=i===0||j===0||i===nx||j===nz;let h,cr,cg,cb;
+    if(edge){[h,cr,cg,cb]=boundary(gx,gz);}else{h=terrainH(x,z);const e=1.5,dx=terrainH(x+e,z)-terrainH(x-e,z),dz=terrainH(x,z+e)-terrainH(x,z-e),slope=1-2*e/Math.hypot(dx,2*e,dz),noise=fbm(x*.025,z*.025,3);grassC.setHSL(.25+noise*.035,.36+noise*.08,.34+noise*.13);rock.setHSL(.58,.09,.40+fbm(x*.03+7,z*.03,2)*.15);c.copy(grassC).lerp(rock,Math.max(sstep(.2,.34,slope),sstep(110,170,h)*sstep(.1,.2,slope)));if(Math.hypot(x-LAKE.x,z-LAKE.z)<LAKE.r*1.15&&h<LAKE.y+.6)c.lerp(new THREE.Color(0xb8a77c),.7);cr=c.r;cg=c.g;cb=c.b;}
+    verts.push(x,h,z);uvs.push(gx/N,1-gz/N);cols.push(cr,cg,cb);}
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=baseCount+j*(nx+1)+i,b=a+nx+1;indices.push(a,b,a+1,b,b+1,a+1);}
+  g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));g.setIndex(indices);g.userData.lakeRefinement={ix0,iz0,nx,nz,sub,baseCount,step};g.deleteAttribute('normal');g.computeVertexNormals();
+  // Match border normals to the neighbouring coarse vertices to avoid a toon seam.
+  const normals=g.attributes.normal,nv=new THREE.Vector3();for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){if(i!==0&&j!==0&&i!==nx&&j!==nz)continue;const gx=ix0+i/sub,gz=iz0+j/sub,ix=Math.min(N-1,Math.floor(gx)),iz=Math.min(N-1,Math.floor(gz)),u=gx-ix,v=gz-iz,k=iz*(N+1)+ix;
+    const blend=(a,b,c,d)=>u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);nv.set(blend(normals.getX(k),normals.getX(k+1),normals.getX(k+N+1),normals.getX(k+N+2)),blend(normals.getY(k),normals.getY(k+1),normals.getY(k+N+1),normals.getY(k+N+2)),blend(normals.getZ(k),normals.getZ(k+1),normals.getZ(k+N+1),normals.getZ(k+N+2))).normalize();normals.setXYZ(baseCount+j*(nx+1)+i,nv.x,nv.y,nv.z);}
+  normals.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();
   // A seamless painted grain breaks up broad interpolated terrain colors.
   const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const cx=canvas.getContext('2d');cx.fillStyle='#deded5';cx.fillRect(0,0,256,256);
   for(let i=0;i<4500;i++){const x=Math.random()*256,y=Math.random()*256,r=rand(0.5,3);cx.fillStyle=i%3?'rgba(255,255,245,0.075)':'rgba(66,77,53,0.055)';cx.beginPath();cx.ellipse(x,y,r*1.8,r,rand(0,3.14),0,6.283);cx.fill();}
@@ -190,7 +205,10 @@ const ground=(()=>{const SZ=1100,N=LOWEND?170:220,g=new THREE.PlaneGeometry(SZ,S
   const m=new THREE.Mesh(g,toon(0xffffff,0));m.material.vertexColors=true;m.material.map=tex;return m;})();
 ground.receiveShadow=true;scene.add(ground);rayTargets.push(ground);
 // Interpolate the rendered terrain triangles for small ground-level details.
-function surfaceHeight(x,z){const n=LOWEND?170:220,p=ground.geometry.attributes.position,step=1100/n,gx=(x+550)/step,gz=(z+550)/step,ix=Math.floor(gx),iz=Math.floor(gz);if(ix<0||iz<0||ix>=n||iz>=n)return terrainH(x,z);const u=gx-ix,v=gz-iz,k=iz*(n+1)+ix,a=p.getY(k),b=p.getY(k+1),c=p.getY(k+n+1),d=p.getY(k+n+2);return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);}
+function surfaceHeight(x,z){const n=LOWEND?170:220,p=ground.geometry.attributes.position,step=1100/n,gx=(x+550)/step,gz=(z+550)/step,ref=ground.geometry.userData.lakeRefinement;let ix,iz,u,v,k,stride;
+ if(ref&&gx>=ref.ix0&&gz>=ref.iz0&&gx<ref.ix0+ref.nx/ref.sub&&gz<ref.iz0+ref.nz/ref.sub){const fx=(gx-ref.ix0)*ref.sub,fz=(gz-ref.iz0)*ref.sub;ix=Math.floor(fx);iz=Math.floor(fz);u=fx-ix;v=fz-iz;stride=ref.nx+1;k=ref.baseCount+iz*stride+ix;}
+ else{ix=Math.floor(gx);iz=Math.floor(gz);if(ix<0||iz<0||ix>=n||iz>=n)return terrainH(x,z);u=gx-ix;v=gz-iz;stride=n+1;k=iz*stride+ix;}
+ const a=p.getY(k),b=p.getY(k+1),c=p.getY(k+stride),d=p.getY(k+stride+1);return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);}
 const groundShadowMat=basic(0x253528,{map:dotTex,transparent:true,opacity:0.22,depthWrite:false});
 const groundShadowGeo=new THREE.PlaneGeometry(1,1);
 const lakeTime={value:0};
@@ -218,10 +236,7 @@ const waterTex=(()=>{const c=document.createElement('canvas');c.width=c.height=2
       #include <output_fragment>`);};
   const w=new THREE.Mesh(g,mat);w.rotation.x=-Math.PI/2;w.position.set(LAKE.x,LAKE.y,LAKE.z);w.receiveShadow=false;scene.add(w);}
 // Place shore details against the actual rendered terrain, not its coarser analytic approximation.
-{const divisions=LOWEND?170:220,positions=ground.geometry.attributes.position,step=1100/divisions;
- const probe=(x,z)=>{const gx=(x+550)/step,gz=(z+550)/step,ix=Math.floor(gx),iz=Math.floor(gz);if(ix<0||iz<0||ix>=divisions||iz>=divisions)return null;
-  const fx=gx-ix,fz=gz-iz,k=iz*(divisions+1)+ix,h00=positions.getY(k),h10=positions.getY(k+1),h01=positions.getY(k+divisions+1),h11=positions.getY(k+divisions+2);
-  return fx+fz<=1?h00+(h10-h00)*fx+(h01-h00)*fz:h11+(h01-h11)*(1-fx)+(h10-h11)*(1-fz);};
+{const probe=surfaceHeight;
  const banks=[];
  for(let i=0;i<90;i++){if(vnoise(i*0.13+9,4)<0.43)continue;const a=i/90*Math.PI*2+rand(-0.018,0.018);let best=null,err=Infinity;for(let r=13;r<30;r+=0.65){const x=LAKE.x+Math.cos(a)*r,z=LAKE.z+Math.sin(a)*r,y=probe(x,z);if(y!==null&&Math.abs(y-LAKE.y-0.12)<err){best=[x,y,z,a];err=Math.abs(y-LAKE.y-0.12);}}if(best&&err<0.4)banks.push(best);}
  const reedGeo=new THREE.ConeGeometry(0.045,1,4),reedMat=toon(0x728957,0.05),seedGeo=new THREE.CylinderGeometry(0.035,0.035,0.22,5),seedMat=toon(0x796044,0.05);
