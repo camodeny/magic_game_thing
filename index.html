@@ -181,9 +181,23 @@ ground.receiveShadow=true;scene.add(ground);rayTargets.push(ground);
 { // lake
   const w=new THREE.Mesh(new THREE.CircleGeometry(LAKE.r*1.25,48),new THREE.MeshToonMaterial({color:0x5c9cc0,gradientMap:gradTex,transparent:true,opacity:0.88}));
   w.material.userData.rim=0.9;w.rotation.x=-Math.PI/2;w.position.set(LAKE.x,LAKE.y,LAKE.z);w.receiveShadow=true;scene.add(w);}
+// Sunlit ripples give the lake a sense of movement without expensive reflections.
+const lakeRipples=[];
+{const geo=new THREE.RingGeometry(0.96,1,40),mat=basic(0xc9edf1,{transparent:true,opacity:0.34,depthWrite:false,side:THREE.DoubleSide});
+  for(let i=0;i<14;i++){const a=rand(0,6.28),r=rand(2,LAKE.r*0.9),mesh=new THREE.Mesh(geo,mat);mesh.rotation.x=-Math.PI/2;mesh.position.set(LAKE.x+Math.cos(a)*r,LAKE.y+0.025+i*0.001,LAKE.z+Math.sin(a)*r);scene.add(mesh);lakeRipples.push([mesh,rand(0,6.28),rand(0.6,2.3)]);}}
+// A weathered gateway gives the horizon a recognizable silhouette.
+{const group=new THREE.Group(),stone=toon(0xa6a99c,0.18),dark=toon(0x777f78,0.12),moss=toon(0x708c53,0.15);
+ const block=(x,y,z,w,h,d,mat=stone,rz=0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.rotation.z=rz;group.add(m);};
+ for(const side of [-1,1]){block(side*3,0.45,0,2,0.9,1.8,dark);for(let j=0;j<4;j++)block(side*3+(j%2?0.07:-0.07),1.4+j*0.95,0,1.55,0.88,1.45,stone,side*(j-1)*0.015);block(side*3,5.25,0,2.05,0.42,1.8,dark);block(side*3,5.5,0,1.7,0.12,1.5,moss);}
+ block(0,5.85,0,7.8,0.8,1.65,stone,0.015);block(0,6.3,0,8.1,0.17,1.8,moss,0.015);
+ for(let i=0;i<8;i++){const x=rand(-5,5),z=rand(-3,3);block(x,0.15,z,rand(0.4,1.1),rand(0.2,0.45),rand(0.4,1),i%3?stone:moss,rand(-0.2,0.2));}
+ const x=-24,z=-32;group.position.set(x,terrainH(x,z),z);group.rotation.y=-0.3;scene.add(shade(group));}
 const plaza=new THREE.Mesh(new THREE.CircleGeometry(4,48),toon(0xc4b48c,0));
 plaza.rotation.x=-Math.PI/2;plaza.position.y=0.005;plaza.receiveShadow=true;scene.add(plaza);rayTargets.push(plaza);
 for(const r of [1.4,3.6]){const m=new THREE.Mesh(new THREE.RingGeometry(r-0.04,r,64),basic(0xb89f6a));m.rotation.x=-Math.PI/2;m.position.y=0.01;scene.add(m);}
+// Irregular stepping stones lead from the practice circle toward the old gate.
+{const geo=new THREE.CylinderGeometry(1,1,0.12,7),mat=toon(0xb5ad92,0.08),stones=new THREE.InstancedMesh(geo,mat,22),dummy=new THREE.Object3D();
+ for(let i=0;i<22;i++){const t=i/21,x=-3-t*18+Math.sin(i*2.3)*0.55,z=-4-t*22+Math.cos(i*1.7)*0.5;dummy.position.set(x,terrainH(x,z)+0.06,z);dummy.rotation.set(0,i*1.7,0);dummy.scale.set(rand(0.45,0.8),1,rand(0.32,0.58));dummy.updateMatrix();stones.setMatrixAt(i,dummy.matrix);}stones.receiveShadow=true;scene.add(stones);}
 // ---------- wind: blade geometry, swaying grass material, drifting wind streaks
 const WIND=new V3(0.87,0,0.49);
 function bladeGeo(){const H=0.55,W=0.026,pos=[],col=[],nrm=[],idx=[],rows=4;
@@ -268,6 +282,7 @@ const MN=90,mPos=new Float32Array(MN*3),mSeed=[];for(let i=0;i<MN;i++)mSeed.push
 const motes=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(mPos,3)),new THREE.PointsMaterial({size:0.07,map:dotTex,color:0xfff3b8,transparent:true,opacity:0.75,depthWrite:false,blending:THREE.AdditiveBlending}));
 motes.frustumCulled=false;scene.add(motes);
 function updateScenery(dt){cloudRig.rotation.y+=dt*0.004;grassTime.value=clockT;updateStreaks(dt);
+  for(const [mesh,phase,size] of lakeRipples){const k=(clockT*0.12+phase)%1;mesh.scale.setScalar(size*(0.7+k*0.6));}
   for(let i=0;i<MN;i++){const m=mSeed[i],t=clockT*m[4]+m[3];mPos[i*3]=m[0]+Math.sin(t)*1.2;mPos[i*3+1]=m[1]+Math.sin(t*1.7)*0.4;mPos[i*3+2]=m[2]+Math.cos(t*0.8)*1.2;}
   motes.geometry.attributes.position.needsUpdate=true;
   if(flashT>0){flashT-=dt;flashLight.intensity=flashI*Math.max(0,flashT/flashDur);}}
