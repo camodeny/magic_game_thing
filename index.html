@@ -176,12 +176,18 @@ const ground=(()=>{const SZ=1100,N=LOWEND?170:220,g=new THREE.PlaneGeometry(SZ,S
   for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=terrainH(x,z);p.setY(i,h);
     const e=1.5,dx=terrainH(x+e,z)-terrainH(x-e,z),dz=terrainH(x,z+e)-terrainH(x,z-e),slope=1-2*e/Math.hypot(dx,2*e,dz);
     const n=fbm(x*0.025,z*0.025,3);grassC.setHSL(0.25+n*0.035,0.36+n*0.08,0.34+n*0.13);rock.setHSL(0.58,0.09,0.40+fbm(x*0.03+7,z*0.03,2)*0.15);
-    c.copy(grassC).lerp(rock,Math.max(sstep(0.2,0.34,slope),sstep(110,170,h)*sstep(0.1,0.2,slope)));if(Math.hypot(x-LAKE.x,z-LAKE.z)<LAKE.r*0.9&&h<LAKE.y+0.4)c.lerp(new THREE.Color(0xb8a77c),0.7);col.set([c.r,c.g,c.b],i*3);}
+    c.copy(grassC).lerp(rock,Math.max(sstep(0.2,0.34,slope),sstep(110,170,h)*sstep(0.1,0.2,slope)));if(Math.hypot(x-LAKE.x,z-LAKE.z)<LAKE.r*1.15&&h<LAKE.y+0.6)c.lerp(new THREE.Color(0xb8a77c),0.7);col.set([c.r,c.g,c.b],i*3);}
   g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();
-  const m=new THREE.Mesh(g,toon(0xffffff,0));m.material.vertexColors=true;return m;})();
+  // A seamless painted grain breaks up broad interpolated terrain colors.
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const cx=canvas.getContext('2d');cx.fillStyle='#deded5';cx.fillRect(0,0,256,256);
+  for(let i=0;i<4500;i++){const x=Math.random()*256,y=Math.random()*256,r=rand(0.5,3);cx.fillStyle=i%3?'rgba(255,255,245,0.075)':'rgba(66,77,53,0.055)';cx.beginPath();cx.ellipse(x,y,r*1.8,r,rand(0,3.14),0,6.283);cx.fill();}
+  const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(70,70);tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+  const m=new THREE.Mesh(g,toon(0xffffff,0));m.material.vertexColors=true;m.material.map=tex;return m;})();
 ground.receiveShadow=true;scene.add(ground);rayTargets.push(ground);
+const waterTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#b0d8df';g.fillRect(0,0,256,256);
+ for(let i=0;i<260;i++){const x=rand(0,256),y=rand(0,256),w=rand(4,25);g.strokeStyle=i%3?'rgba(242,255,249,0.17)':'rgba(52,126,148,0.12)';g.lineWidth=rand(0.5,2);g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+w*0.5,y+rand(-2,2),x+w,y);g.stroke();}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);return t;})();
 { // lake
-  const w=new THREE.Mesh(new THREE.CircleGeometry(LAKE.r*1.25,48),new THREE.MeshToonMaterial({color:0x5c9cc0,gradientMap:gradTex,transparent:true,opacity:0.88}));
+  const w=new THREE.Mesh(new THREE.CircleGeometry(LAKE.r*1.25,48),new THREE.MeshToonMaterial({color:0x80b8c7,map:waterTex,gradientMap:gradTex,transparent:true,opacity:0.9}));
   w.material.userData.rim=0.9;w.rotation.x=-Math.PI/2;w.position.set(LAKE.x,LAKE.y,LAKE.z);w.receiveShadow=true;scene.add(w);}
 // Sunlit ripples give the lake a sense of movement without expensive reflections.
 const lakeRipples=[];
@@ -201,6 +207,15 @@ const lakeRipples=[];
 const plaza=new THREE.Mesh(new THREE.CircleGeometry(4,48),toon(0xc4b48c,0));
 plaza.rotation.x=-Math.PI/2;plaza.position.y=0.005;plaza.receiveShadow=true;scene.add(plaza);rayTargets.push(plaza);
 for(const r of [1.4,3.6]){const m=new THREE.Mesh(new THREE.RingGeometry(r-0.04,r,64),basic(0xb89f6a));m.rotation.x=-Math.PI/2;m.position.y=0.01;scene.add(m);}
+// Hand-cut paving: individual warm stone wedges over a dark mortar bed.
+{const positions=[],colors=[],palette=[0xbdb28f,0xcfc29c,0xb5a987,0xd2c6a2,0xc2b592],c=new THREE.Color();
+ for(const [inner,outer,count,offset] of [[0.38,1.34,12,0],[1.46,2.43,20,0.08],[2.54,3.53,28,0],[3.64,3.98,32,0.04]]){
+  for(let i=0;i<count;i++){const a=offset+i*2*Math.PI/count+0.012,b=offset+(i+1)*2*Math.PI/count-0.012,r0=inner+0.018,r1=outer-0.018;
+   const verts=[[r0*Math.cos(a),r0*Math.sin(a)],[r1*Math.cos(a),r1*Math.sin(a)],[r1*Math.cos(b),r1*Math.sin(b)],[r0*Math.cos(b),r0*Math.sin(b)]];c.set(palette[(i+count)%palette.length]);
+   for(const j of [0,2,1,0,3,2]){positions.push(verts[j][0],0.013,verts[j][1]);colors.push(c.r,c.g,c.b);}}}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const mat=toon(0xffffff,0.05);mat.vertexColors=true;mat.side=THREE.DoubleSide;const tiles=new THREE.Mesh(geo,mat);tiles.receiveShadow=true;scene.add(tiles);
+ const center=new THREE.Mesh(new THREE.CircleGeometry(0.36,24),toon(0x9f9273));center.rotation.x=-Math.PI/2;center.position.y=0.015;scene.add(center);
+}
 // Irregular stepping stones lead from the practice circle toward the old gate.
 {const geo=new THREE.CylinderGeometry(1,1,0.12,7),mat=toon(0xb5ad92,0.08),stones=new THREE.InstancedMesh(geo,mat,22),dummy=new THREE.Object3D();
  for(let i=0;i<22;i++){const t=i/21,x=-3-t*18+Math.sin(i*2.3)*0.55,z=-4-t*22+Math.cos(i*1.7)*0.5;dummy.position.set(x,terrainH(x,z)+0.06,z);dummy.rotation.set(0,i*1.7,0);dummy.scale.set(rand(0.45,0.8),1,rand(0.32,0.58));dummy.updateMatrix();stones.setMatrixAt(i,dummy.matrix);}stones.receiveShadow=true;scene.add(stones);}
@@ -318,7 +333,7 @@ function updateStreaks(dt){streakT-=dt;if(streakT<=0&&streaks.length<5){spawnStr
 const MN=90,mPos=new Float32Array(MN*3),mSeed=[];for(let i=0;i<MN;i++)mSeed.push([rand(-16,16),rand(0.4,4.5),rand(-16,16),rand(0,6.28),rand(0.2,0.6)]);
 const motes=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(mPos,3)),new THREE.PointsMaterial({size:0.07,map:dotTex,color:0xfff3b8,transparent:true,opacity:0.75,depthWrite:false,blending:THREE.AdditiveBlending}));
 motes.frustumCulled=false;scene.add(motes);
-function updateScenery(dt){cloudRig.rotation.y+=dt*0.004;grassTime.value=clockT;updateStreaks(dt);
+function updateScenery(dt){cloudRig.rotation.y+=dt*0.004;waterTex.offset.set(clockT*0.006,clockT*0.002);grassTime.value=clockT;updateStreaks(dt);
   for(const [mesh,phase,size] of lakeRipples){const k=(clockT*0.12+phase)%1;mesh.scale.set(size*(0.7+k*0.6),size*0.13*(0.7+k*0.6),1);}
   for(let i=0;i<MN;i++){const m=mSeed[i],t=clockT*m[4]+m[3];mPos[i*3]=m[0]+Math.sin(t)*1.2;mPos[i*3+1]=m[1]+Math.sin(t*1.7)*0.4;mPos[i*3+2]=m[2]+Math.cos(t*0.8)*1.2;}
   motes.geometry.attributes.position.needsUpdate=true;
@@ -329,6 +344,8 @@ const solids=[];
 function addSolid(mesh,perm){const s={mesh,box:new THREE.Box3().setFromObject(mesh),perm};solids.push(s);return s;}
 function groundAt(x,z,refY){let h=terrainH(x,z);for(const s of solids){const b=s.box;if(x>b.min.x-0.05&&x<b.max.x+0.05&&z>b.min.z-0.05&&z<b.max.z+0.05&&b.max.y<=refY+0.5&&b.max.y>h)h=b.max.y;}return h;}
 const stoneMat=toon(0xa9a39a);
+{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#e8e6df';g.fillRect(0,0,256,256);
+ for(let i=0;i<3000;i++){const x=rand(0,256),y=rand(0,256);g.fillStyle=i%2?'rgba(86,83,72,0.055)':'rgba(255,255,245,0.1)';g.fillRect(x,y,rand(0.5,3),rand(0.5,2));}stoneMat.map=new THREE.CanvasTexture(c);}
 { // the high ledge
   const m=new THREE.Mesh(new THREE.BoxGeometry(3,3,3),stoneMat);m.position.set(-6.5,1.5,-9.5);scene.add(shade(m));rayTargets.push(m);addSolid(m,true);
 }
@@ -464,7 +481,11 @@ function makeDummy(){const g=new THREE.Group();
   const torso=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.24,0.75,10),toon(0xe2bf6a));torso.position.y=0.15;
   const head=new THREE.Mesh(new THREE.SphereGeometry(0.17,12,10),toon(0xf0d9a0));head.position.y=0.7;
   const tgt=new THREE.Mesh(new THREE.CircleGeometry(0.11,20),toon(0xd8433b));tgt.position.set(0,0.2,0.235);
-  g.add(post,torso,head,tgt);return g;}
+  const rim=new THREE.Mesh(new THREE.RingGeometry(0.115,0.14,24),toon(0x674c37));rim.position.set(0,0.2,0.237);
+  const bull=new THREE.Mesh(new THREE.CircleGeometry(0.043,20),toon(0xf3dfaa));bull.position.set(0,0.2,0.239);
+  const seam=new THREE.Mesh(new THREE.TorusGeometry(0.205,0.012,5,18),toon(0xa98954));seam.rotation.x=Math.PI/2;seam.position.y=0.38;
+  const armGeo=new THREE.CylinderGeometry(0.045,0.045,0.65,7),arms=new THREE.Mesh(armGeo,toon(0x795638));arms.rotation.z=Math.PI/2;arms.position.y=0.32;
+  g.add(post,torso,head,arms,seam,rim,tgt,bull);return g;}
 function makeOrb(){return new THREE.Mesh(new THREE.SphereGeometry(0.18,16,12),basic(0xffe680));}
 function placeBody(mesh,x,y,z,o){mesh.position.set(x,y,z);mesh.lookAt(0,y,0);return addBody(mesh,Object.assign({home:true},o));}
 for(const [x,z] of [[-2,-5],[0,-6.5],[2.2,-5],[-4.5,-7]])placeBody(makeDummy(),x,0.85,z,{h:0.85,r:0.3,kind:'dummy'});
@@ -572,6 +593,10 @@ function drawBook(){const g=book.g,W=1024;g.clearRect(0,0,W,1384);
 const murals=[];
 function makeMural(x,z,recipe,lineA,lineB){
   const slab=new THREE.Mesh(new THREE.BoxGeometry(2.4,2.8,0.45),stoneMat);slab.position.set(x,1.4,z);slab.lookAt(0,1.4,0);slab.castShadow=slab.receiveShadow=true;scene.add(slab);rayTargets.push(slab);addSolid(slab,true);
+  // Weathered carved border provides a silhouette even before the hint is revealed.
+  const trim=toon(0x827f70,0.1),inlay=toon(0xb8ab86,0.12);
+  for(const [px,py,w,h] of [[-1.08,0,0.12,2.65],[1.08,0,0.12,2.65],[0,1.25,2.25,0.13],[0,-1.25,2.25,0.13]]){const edge=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.08),trim);edge.position.set(px,py,0.26);slab.add(edge);}
+  const crest=new THREE.Mesh(new THREE.TorusGeometry(0.20,0.032,6,20),inlay);crest.position.set(0,0.97,0.31);slab.add(crest);
   const tp=makeTextPlane(2.05,2.4,512,600);const g=tp.g;g.clearRect(0,0,512,600);
   const n=recipe.length,gap=150,x0=256-(n-1)*gap/2;
   g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=6;g.beginPath();g.moveTo(x0,200);g.lineTo(x0+(n-1)*gap,200);g.stroke();
