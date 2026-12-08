@@ -188,7 +188,7 @@ const ground=(()=>{const SZ=1100,N=LOWEND?170:220,g=new THREE.PlaneGeometry(SZ,S
 ground.receiveShadow=true;scene.add(ground);rayTargets.push(ground);
 // Interpolate the rendered terrain triangles for small ground-level details.
 function surfaceHeight(x,z){const n=LOWEND?170:220,p=ground.geometry.attributes.position,step=1100/n,gx=(x+550)/step,gz=(z+550)/step,ix=Math.floor(gx),iz=Math.floor(gz);if(ix<0||iz<0||ix>=n||iz>=n)return terrainH(x,z);const u=gx-ix,v=gz-iz,k=iz*(n+1)+ix,a=p.getY(k),b=p.getY(k+1),c=p.getY(k+n+1),d=p.getY(k+n+2);return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);}
-const groundShadowMat=basic(0x253528,{map:dotTex,transparent:true,opacity:0.29,depthWrite:false});
+const groundShadowMat=basic(0x253528,{map:dotTex,transparent:true,opacity:0.42,depthWrite:false});
 const groundShadowGeo=new THREE.PlaneGeometry(1,1);
 const lakeTime={value:0};
 const waterTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#b0d8df';g.fillRect(0,0,256,256);
@@ -349,7 +349,7 @@ function updateStreaks(dt){streakT-=dt;if(streakT<=0&&streaks.length<5){spawnStr
   shade(trunks);shade(crowns);scene.add(trunks,crowns);
   // Soft, instanced contact shade gives each grove a foothold in the meadow.
   const shadows=new THREE.InstancedMesh(groundShadowGeo,groundShadowMat,trees.length);
-  trees.forEach(([x,z,size],i)=>{dm.position.set(x,surfaceHeight(x,z)+0.035,z);dm.rotation.set(-Math.PI/2,0,0);dm.scale.set(size*3.1,size*2.6,1);dm.updateMatrix();shadows.setMatrixAt(i,dm.matrix);});scene.add(shadows);
+  trees.forEach(([x,z,size],i)=>{const sx=x-size*0.55,sz=z-size*0.4;dm.position.set(sx,surfaceHeight(sx,sz)+0.07,sz);dm.rotation.set(-Math.PI/2,0,0);dm.scale.set(size*4.2,size*3.5,1);dm.updateMatrix();shadows.setMatrixAt(i,dm.matrix);});scene.add(shadows);
 }
 { // ruins, boulders, grass
   for(let i=0;i<9;i++){const a=i/9*Math.PI*2+0.2,h=rand(1,3.2);const p=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.4,h,8),toon(0xbdb6a8));p.position.set(Math.cos(a)*14,h/2,Math.sin(a)*14);scene.add(shade(p));}
@@ -585,7 +585,7 @@ function updateBodies(dt){
         if(rel<0){const im=-rel*0.6;a.vel.addScaledVector(tv1,-im*ia/(ia+ic));c.vel.addScaledVector(tv1,im*ic/(ia+ic));}}}}
   for(const b of pierced)shatter(b);
   for(let i=bodies.length-1;i>=0;i--)if(bodies[i].dead&&!bodies[i].home)bodies.splice(i,1);
-  for(const b of bodies){if(b.contact){const p=b.mesh.position,y=groundAt(p.x,p.z,p.y-b.h),height=Math.max(0,p.y-b.h-y);b.contact.visible=!b.dead&&height<2;b.contact.position.set(p.x,y+0.025,p.z);b.contact.material.opacity=0.3*Math.max(0,1-height/2);b.contact.scale.setScalar(Math.max(0.5,b.r*2.5+height*0.3));}
+  for(const b of bodies){if(b.contact){const p=b.mesh.position,y=groundAt(p.x,p.z,p.y-b.h),height=Math.max(0,p.y-b.h-y);b.contact.visible=!b.dead&&height<2;b.contact.position.set(p.x,y+0.025,p.z);b.contact.material.opacity=0.48*Math.max(0,1-height/2);b.contact.scale.setScalar(Math.max(0.5,b.r*2.5+height*0.3));}
     const on=!b.dead&&(b.hold>0||b.float>0||b.tether>0||b.wellT>0);
     if(on&&!b.fx){b.fx=new THREE.Mesh(new THREE.TorusGeometry(b.r*1.5,0.02,6,32),basic(0x4fc3ff,{transparent:true,opacity:0.85,blending:THREE.AdditiveBlending}));scene.add(b.fx);}
     if(b.fx){b.fx.visible=on;if(on){b.fx.position.copy(b.mesh.position);b.fx.rotation.x=Math.PI/2+Math.sin(clockT*2)*0.4;b.fx.rotation.z+=0.03;
