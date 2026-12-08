@@ -151,8 +151,8 @@ const cloudRig=new THREE.Group();scene.add(cloudRig);
   for(let i=0;i<180;i++){const x=256+(Math.random()-0.5)*390,y=135+(Math.random()-0.5)*70;
     const taper=Math.max(0,1-Math.abs(x-256)/220),radius=rand(15,45)*taper;if(radius<1)continue;
     const grad=ctx.createRadialGradient(x,y,0,x,y,radius);grad.addColorStop(0,'rgba(255,255,255,0.09)');grad.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=grad;ctx.beginPath();ctx.ellipse(x,y,radius*1.7,radius*0.65,0,0,Math.PI*2);ctx.fill();}
-  const tex=new THREE.CanvasTexture(canvas),mat=new THREE.SpriteMaterial({map:tex,transparent:true,opacity:0.85,depthWrite:false,fog:false});
-  for(let i=0;i<18;i++){const a=i/18*Math.PI*2+rand(-0.12,0.12),r=rand(300,470),cloud=new THREE.Sprite(mat);cloud.position.set(Math.cos(a)*r,rand(95,180),Math.sin(a)*r);cloud.scale.set(rand(120,230),rand(55,85),1);cloudRig.add(cloud);}
+  const tex=new THREE.CanvasTexture(canvas),mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:0.85,depthWrite:false,fog:false,side:THREE.DoubleSide}),geo=new THREE.PlaneGeometry(1,1);
+  for(let i=0;i<18;i++){const a=i/18*Math.PI*2+rand(-0.12,0.12),r=rand(300,470),cloud=new THREE.Mesh(geo,mat);cloud.position.set(Math.cos(a)*r,rand(95,180),Math.sin(a)*r);cloud.rotation.y=-Math.PI/2-a;cloud.scale.set(rand(120,230),rand(55,85),1);cloudRig.add(cloud);}
 
 }
 const rayTargets=[];
