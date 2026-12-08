@@ -448,7 +448,7 @@ try{JSON.parse(localStorage.getItem('runerings.found')||'[]').forEach(k=>discove
 function saveFound(){try{localStorage.setItem('runerings.found',JSON.stringify([...discovered]));}catch(e){}}
 const comboKey=vs=>[...vs].sort((a,b)=>VERBS.indexOf(a)-VERBS.indexOf(b)).join('+');
 function flatDir(c){const d=c.dir.clone();d.y=0;if(d.lengthSq()<1e-4)d.set(0,0,-1);return d.normalize();}
-function area(p,r,fn){for(const b of bodies)if(!b.dead){const d=b.mesh.position.distanceTo(p);if(d<r)fn(b,d);}}
+function area(p,r,fn){for(const b of [...bodies])if(!b.dead){const d=b.mesh.position.distanceTo(p);if(d<r)fn(b,d);}}
 function outward(b,p){const v=b.mesh.position.clone().sub(p);v.y=0;if(v.lengthSq()<1e-4)v.set(rand(-1,1),0,rand(-1,1));return v.normalize();}
 function groundPoint(c){return new V3(c.point.x,groundAt(c.point.x,c.point.z,c.point.y+0.3),c.point.z);}
 function bpos(c){return c.body.mesh.position;}
