@@ -186,6 +186,10 @@ const ground=(()=>{const SZ=1100,N=LOWEND?170:220,g=new THREE.PlaneGeometry(SZ,S
   const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(70,70);tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
   const m=new THREE.Mesh(g,toon(0xffffff,0));m.material.vertexColors=true;m.material.map=tex;return m;})();
 ground.receiveShadow=true;scene.add(ground);rayTargets.push(ground);
+// Interpolate the rendered terrain triangles for small ground-level details.
+function surfaceHeight(x,z){const n=LOWEND?170:220,p=ground.geometry.attributes.position,step=1100/n,gx=(x+550)/step,gz=(z+550)/step,ix=Math.floor(gx),iz=Math.floor(gz);if(ix<0||iz<0||ix>=n||iz>=n)return terrainH(x,z);const u=gx-ix,v=gz-iz,k=iz*(n+1)+ix,a=p.getY(k),b=p.getY(k+1),c=p.getY(k+n+1),d=p.getY(k+n+2);return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);}
+const groundShadowMat=basic(0x253528,{map:dotTex,transparent:true,opacity:0.29,depthWrite:false});
+const groundShadowGeo=new THREE.PlaneGeometry(1,1);
 const lakeTime={value:0};
 const waterTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#b0d8df';g.fillRect(0,0,256,256);
  for(let i=0;i<260;i++){const x=rand(0,256),y=rand(0,256),w=rand(4,25);g.strokeStyle=i%3?'rgba(242,255,249,0.17)':'rgba(209,241,235,0.09)';g.lineWidth=rand(0.5,2);g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+w*0.5,y+rand(-2,2),x+w,y);g.stroke();}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);return t;})();
@@ -246,7 +250,8 @@ const lakeShimmer=new THREE.Group();scene.add(lakeShimmer);
  // Broken masonry and creeping moss soften the outline.
  const rubble=new THREE.IcosahedronGeometry(1,0);for(let i=0;i<15;i++){const x=rand(-4.8,4.8),z=rand(-2.4,2.4),m=piece(rubble,i%4?stone:dark,x,0.2,z,rand(-1,1));m.scale.set(rand(0.3,0.75),rand(0.2,0.4),rand(0.3,0.7));}
  for(let i=0;i<15;i++){const side=i%2?1:-1,y=rand(0.3,4.1),leaf=piece(new THREE.IcosahedronGeometry(0.14,0),moss,side*2.5+rand(-0.5,0.5),y,0.55);leaf.scale.set(rand(0.7,1.5),rand(0.8,2),0.5);}
- const x=-24,z=-32;group.position.set(x,terrainH(x,z),z);group.rotation.y=-0.3;scene.add(shade(group));}
+ const x=-24,z=-32;group.position.set(x,terrainH(x,z),z);group.rotation.y=-0.3;scene.add(shade(group));
+ for(const side of [-1,1]){const px=x+Math.cos(-0.3)*side*2.5,pz=z-Math.sin(-0.3)*side*2.5,m=new THREE.Mesh(groundShadowGeo,groundShadowMat);m.rotation.x=-Math.PI/2;m.position.set(px,surfaceHeight(px,pz)+0.035,pz);m.scale.set(2.5,2,1);scene.add(m);}}
 const plaza=new THREE.Mesh(new THREE.CircleGeometry(4,48),toon(0xc4b48c,0));
 plaza.rotation.x=-Math.PI/2;plaza.position.y=0.005;plaza.receiveShadow=true;scene.add(plaza);rayTargets.push(plaza);
 for(const r of [1.4,3.6]){const m=new THREE.Mesh(new THREE.RingGeometry(r-0.04,r,64),basic(0xb89f6a));m.rotation.x=-Math.PI/2;m.position.y=0.01;scene.add(m);}
@@ -339,6 +344,9 @@ function updateStreaks(dt){streakT-=dt;if(streakT<=0&&streaks.length<5){spawnStr
   if(trunks.instanceColor)trunks.instanceColor.needsUpdate=true;
   if(crowns.instanceColor)crowns.instanceColor.needsUpdate=true;
   shade(trunks);shade(crowns);scene.add(trunks,crowns);
+  // Soft, instanced contact shade gives each grove a foothold in the meadow.
+  const shadows=new THREE.InstancedMesh(groundShadowGeo,groundShadowMat,trees.length);
+  trees.forEach(([x,z,size],i)=>{dm.position.set(x,surfaceHeight(x,z)+0.035,z);dm.rotation.set(-Math.PI/2,0,0);dm.scale.set(size*3.1,size*2.6,1);dm.updateMatrix();shadows.setMatrixAt(i,dm.matrix);});scene.add(shadows);
 }
 { // ruins, boulders, grass
   for(let i=0;i<9;i++){const a=i/9*Math.PI*2+0.2,h=rand(1,3.2);const p=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.4,h,8),toon(0xbdb6a8));p.position.set(Math.cos(a)*14,h/2,Math.sin(a)*14);scene.add(shade(p));}
