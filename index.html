@@ -249,6 +249,7 @@ const lakeShimmer=new THREE.Group();scene.add(lakeShimmer);
  for(let i=0;i<count;i++){const a=rand(0,6.283),r=15*Math.sqrt(Math.random()),x=LAKE.x+Math.cos(a)*r,z=LAKE.z+Math.sin(a)*r;o.position.set(x,LAKE.y+0.025,z);o.rotation.set(-Math.PI/2,0,rand(-0.07,0.07));o.scale.set(rand(0.25,1.1),rand(0.015,0.04),1);o.updateMatrix();marks.setMatrixAt(i,o.matrix);}lakeShimmer.add(marks);}
 // A faint, slow pulse makes the old arch feel enchanted without implying a portal.
 const gateGlow=basic(0x83e4e7,{transparent:true,opacity:0.6,depthWrite:false,blending:THREE.AdditiveBlending});
+const gateMoteGeometry=new THREE.BufferGeometry(),gateMotePositions=new Float32Array(40*3),gateMoteSeeds=Array.from({length:40},(_,i)=>[-1.7+3.4*hash2(i,1),.4+5.2*hash2(i,2),-.4+.8*hash2(i,3),6.28*hash2(i,4),.12+.18*hash2(i,5)]);
 // A fragment of an old ceremonial arch, partly reclaimed by the meadow.
 {const group=new THREE.Group(),stone=toon(0xb3b2a1,0.12),dark=toon(0x818c7d,0.08),moss=toon(0x71855b,0.12),gold=toon(0xb9a779,0.2);
  const piece=(geo,mat,x,y,z,rz=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.z=rz;group.add(m);return m;};
@@ -259,6 +260,7 @@ const gateGlow=basic(0x83e4e7,{transparent:true,opacity:0.6,depthWrite:false,ble
  const arcLight=new THREE.Mesh(new THREE.TorusGeometry(2.12,0.065,6,32,Math.PI),gateGlow);arcLight.position.set(0,4.65,0.43);group.add(arcLight);
  for(const side of [-1,1])for(let i=0;i<3;i++){const mark=new THREE.Mesh(new THREE.RingGeometry(.07,.095,4),gateGlow);mark.position.set(side*2.5,1.35+i*.78,.63);mark.rotation.z=Math.PI/4;group.add(mark);}
  const sigil=new THREE.Mesh(new THREE.RingGeometry(.18,.24,4),gateGlow);sigil.position.set(0,7.15,.42);sigil.rotation.z=Math.PI/4;group.add(sigil);
+ gateMoteGeometry.setAttribute('position',new THREE.BufferAttribute(gateMotePositions,3));const particles=new THREE.Points(gateMoteGeometry,new THREE.PointsMaterial({size:.19,map:dotTex,color:0x8bffef,transparent:true,opacity:.88,depthWrite:false,blending:THREE.AdditiveBlending}));particles.frustumCulled=false;group.add(particles);
  // Broken masonry and creeping moss soften the outline.
  const rubble=new THREE.IcosahedronGeometry(1,0);for(let i=0;i<15;i++){const x=rand(-4.8,4.8),z=rand(-2.4,2.4),m=piece(rubble,i%4?stone:dark,x,0.2,z,rand(-1,1));m.scale.set(rand(0.3,0.75),rand(0.2,0.4),rand(0.3,0.7));}
  for(let i=0;i<15;i++){const side=i%2?1:-1,y=rand(0.3,4.1),leaf=piece(new THREE.IcosahedronGeometry(0.14,0),moss,side*2.5+rand(-0.5,0.5),y,0.55);leaf.scale.set(rand(0.7,1.5),rand(0.8,2),0.5);}
@@ -400,7 +402,9 @@ function updateStreaks(dt){streakT-=dt;if(streakT<=0&&streaks.length<5){spawnStr
 const MN=90,mPos=new Float32Array(MN*3),mSeed=[];for(let i=0;i<MN;i++)mSeed.push([rand(-16,16),rand(0.4,4.5),rand(-16,16),rand(0,6.28),rand(0.2,0.6)]);
 const motes=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(mPos,3)),new THREE.PointsMaterial({size:0.07,map:dotTex,color:0xfff3b8,transparent:true,opacity:0.75,depthWrite:false,blending:THREE.AdditiveBlending}));
 motes.frustumCulled=false;scene.add(motes);
-function updateScenery(dt){gateGlow.opacity=0.55+0.12*Math.sin(clockT*0.75);const x=player.position.x,z=player.position.z,y=terrainH(x,z);sun.target.position.set(x,y,z);sun.position.set(x+10,y+13,z+7);cloudRig.rotation.y+=dt*0.004;waterTex.offset.set(clockT*0.006,clockT*0.002);lakeTime.value=clockT;grassTime.value=clockT;updateStreaks(dt);
+function updateScenery(dt){gateGlow.opacity=0.55+0.12*Math.sin(clockT*0.75);
+  for(let i=0;i<gateMoteSeeds.length;i++){const m=gateMoteSeeds[i],t=clockT*m[4]+m[3];gateMotePositions[i*3]=m[0]+Math.sin(t)*.14;gateMotePositions[i*3+1]=.4+(m[1]+clockT*m[4])%5.4;gateMotePositions[i*3+2]=m[2]+Math.cos(t)*.12;}
+  gateMoteGeometry.attributes.position.needsUpdate=true;const x=player.position.x,z=player.position.z,y=terrainH(x,z);sun.target.position.set(x,y,z);sun.position.set(x+10,y+13,z+7);cloudRig.rotation.y+=dt*0.004;waterTex.offset.set(clockT*0.006,clockT*0.002);lakeTime.value=clockT;grassTime.value=clockT;updateStreaks(dt);
   lakeShimmer.position.x=Math.sin(clockT*0.15)*0.16;
   for(let i=0;i<MN;i++){const m=mSeed[i],t=clockT*m[4]+m[3];mPos[i*3]=m[0]+Math.sin(t)*1.2;mPos[i*3+1]=m[1]+Math.sin(t*1.7)*0.4;mPos[i*3+2]=m[2]+Math.cos(t*0.8)*1.2;}
   motes.geometry.attributes.position.needsUpdate=true;
