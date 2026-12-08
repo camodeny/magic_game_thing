@@ -240,6 +240,27 @@ kbd {
     SLOT_SIZE = 0.075,
     SELECT_R = 0.07,
     RING_DELAY = 0.18;
+  // Practice-yard layout, shared by the props and by the grass that keeps clear of them.
+  const LEDGE = { x: -6.5, z: -9.5 };
+  const PROP_SPOTS = {
+    dummy: [
+      [-2, -5],
+      [0, -6.5],
+      [2.2, -5],
+      [-4.5, -7],
+    ],
+    crate: [
+      [-3.5, -3],
+      [-4.4, -3.6],
+      [-3.2, -4.1],
+      [4, -2.5],
+      [4.8, -3.3],
+    ],
+    barrel: [
+      [3.3, -4.6],
+      [-1, -8.5],
+    ],
+  };
   let alwaysRings = false;
   const tv1 = new V3(),
     tv2 = new V3(),
@@ -411,7 +432,6 @@ kbd {
     ]) {
       const sp = new THREE.Sprite(glowMat(col, op));
       sp.position.copy(dir).multiplyScalar(560);
-      sp.scale.multiplyScalar(2);
       sp.scale.setScalar(sz);
       sp.renderOrder = -0.5;
       scene.add(sp);
@@ -461,6 +481,9 @@ kbd {
     const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
     return t * t * (3 - 2 * t);
   };
+  // Interpolates within one grid quad, split along the same diagonal as THREE.PlaneGeometry.
+  const triLerp = (u, v, a, b, c, d) =>
+    u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
   function hash2(x, z) {
     const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
     return s - Math.floor(s);
@@ -490,25 +513,19 @@ kbd {
     return s;
   }
   const LAKE = { x: 14, z: -58, r: 22, y: -1.3 };
-  function nearGatewayPath(x, z, margin = 0) {
-    const ax = -3,
-      az = -4,
-      bx = -39,
-      bz = -52,
-      dx = bx - ax,
+  const OBSERVATORY = { x: LAKE.x + 7, z: LAKE.z - 28 };
+  function nearSegment(x, z, ax, az, bx, bz, radius) {
+    const dx = bx - ax,
       dz = bz - az,
       t = THREE.MathUtils.clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
-    return Math.hypot(x - (ax + t * dx), z - (az + t * dz)) < 5 + margin;
+    return Math.hypot(x - (ax + t * dx), z - (az + t * dz)) < radius;
+  }
+  // Sight lines kept clear of trees, rocks and tall grass.
+  function nearGatewayPath(x, z, margin = 0) {
+    return nearSegment(x, z, -3, -4, -39, -52, 5 + margin);
   }
   function nearLakeLandmark(x, z, margin = 0) {
-    const ax = LAKE.x,
-      az = LAKE.z + LAKE.r * 1.1,
-      bx = LAKE.x + 7,
-      bz = LAKE.z - 28,
-      dx = bx - ax,
-      dz = bz - az,
-      t = THREE.MathUtils.clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
-    return Math.hypot(x - (ax + t * dx), z - (az + t * dz)) < 5 + margin;
+    return nearSegment(x, z, LAKE.x, LAKE.z + LAKE.r * 1.1, OBSERVATORY.x, OBSERVATORY.z, 5 + margin);
   }
   function ridged(x, z, o) {
     let s = 0,
@@ -547,39 +564,49 @@ kbd {
     }
     return h;
   }
+  // The terrain is a square grid centred on the yard; surfaceHeight() samples the same grid.
+  const TERRAIN_SIZE = 1100,
+    TERRAIN_DIVS = LOWEND ? 170 : 220,
+    TERRAIN_STEP = TERRAIN_SIZE / TERRAIN_DIVS;
+  const SAND = new THREE.Color(0xb8a77c);
+  // Grass on gentle ground, rock on steep or high slopes, sand at the lake's edge.
+  const terrainColor = (() => {
+    const grass = new THREE.Color(),
+      rock = new THREE.Color();
+    return (x, z, h, out) => {
+      const e = 1.5,
+        dx = terrainH(x + e, z) - terrainH(x - e, z),
+        dz = terrainH(x, z + e) - terrainH(x, z - e),
+        slope = 1 - (2 * e) / Math.hypot(dx, 2 * e, dz),
+        n = fbm(x * 0.025, z * 0.025, 3);
+      grass.setHSL(0.25 + n * 0.035, 0.36 + n * 0.08, 0.34 + n * 0.13);
+      rock.setHSL(0.58, 0.09, 0.4 + fbm(x * 0.03 + 7, z * 0.03, 2) * 0.15);
+      out
+        .copy(grass)
+        .lerp(rock, Math.max(sstep(0.2, 0.34, slope), sstep(110, 170, h) * sstep(0.1, 0.2, slope)));
+      if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r * 1.15 && h < LAKE.y + 0.6) out.lerp(SAND, 0.7);
+      return out;
+    };
+  })();
   const ground = (() => {
-    const SZ = 1100,
-      N = LOWEND ? 170 : 220,
+    const SZ = TERRAIN_SIZE,
+      N = TERRAIN_DIVS,
       g = new THREE.PlaneGeometry(SZ, SZ, N, N);
     g.rotateX(-Math.PI / 2);
     const p = g.attributes.position,
       col = new Float32Array(p.count * 3),
-      c = new THREE.Color(),
-      rock = new THREE.Color(),
-      grassC = new THREE.Color();
+      c = new THREE.Color();
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i),
         z = p.getZ(i),
         h = terrainH(x, z);
       p.setY(i, h);
-      const e = 1.5,
-        dx = terrainH(x + e, z) - terrainH(x - e, z),
-        dz = terrainH(x, z + e) - terrainH(x, z - e),
-        slope = 1 - (2 * e) / Math.hypot(dx, 2 * e, dz);
-      const n = fbm(x * 0.025, z * 0.025, 3);
-      grassC.setHSL(0.25 + n * 0.035, 0.36 + n * 0.08, 0.34 + n * 0.13);
-      rock.setHSL(0.58, 0.09, 0.4 + fbm(x * 0.03 + 7, z * 0.03, 2) * 0.15);
-      c.copy(grassC).lerp(
-        rock,
-        Math.max(sstep(0.2, 0.34, slope), sstep(110, 170, h) * sstep(0.1, 0.2, slope)),
-      );
-      if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r * 1.15 && h < LAKE.y + 0.6)
-        c.lerp(new THREE.Color(0xb8a77c), 0.7);
+      terrainColor(x, z, h, c);
       col.set([c.r, c.g, c.b], i * 3);
     }
     // Refine only the lake's local terrain cells; the patch boundary interpolates
     // the original mesh so the high-detail lake blends without cracks.
-    const step = SZ / N,
+    const step = TERRAIN_STEP,
       sub = 4,
       ix0 = Math.max(0, Math.floor((LAKE.x - 42 + SZ / 2) / step)),
       ix1 = Math.min(N, Math.ceil((LAKE.x + 42 + SZ / 2) / step)),
@@ -599,25 +626,14 @@ kbd {
         const k = (iz * N + ix) * 6;
         for (let t = 0; t < 6; t++) indices.push(baseIndex[k + t]);
       }
-    const boundary = (gx, gz) => {
+    // Locates fractional grid coordinates within the coarse mesh for border blending.
+    const coarseCell = (gx, gz) => {
       const ix = Math.min(N - 1, Math.floor(gx)),
-        iz = Math.min(N - 1, Math.floor(gz)),
-        u = gx - ix,
-        v = gz - iz,
-        k = iz * (N + 1) + ix;
-      const interp = (a, b, c, d) =>
-        u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
-      return [interp(p.getY(k), p.getY(k + 1), p.getY(k + N + 1), p.getY(k + N + 2)), 0, 1, 2].map((v0, j) =>
-        j === 0
-          ? v0
-          : interp(
-              col[k * 3 + j - 1],
-              col[(k + 1) * 3 + j - 1],
-              col[(k + N + 1) * 3 + j - 1],
-              col[(k + N + 2) * 3 + j - 1],
-            ),
-      );
+        iz = Math.min(N - 1, Math.floor(gz));
+      return { u: gx - ix, v: gz - iz, k: iz * (N + 1) + ix };
     };
+    const coarseLerp = ({ u, v, k }, get) =>
+      triLerp(u, v, get(k), get(k + 1), get(k + N + 1), get(k + N + 2));
     for (let j = 0; j <= nz; j++)
       for (let i = 0; i <= nx; i++) {
         const gx = ix0 + i / sub,
@@ -625,31 +641,21 @@ kbd {
           x = -SZ / 2 + gx * step,
           z = -SZ / 2 + gz * step,
           edge = i === 0 || j === 0 || i === nx || j === nz;
-        let h, cr, cg, cb;
         if (edge) {
-          [h, cr, cg, cb] = boundary(gx, gz);
-        } else {
-          h = terrainH(x, z);
-          const e = 1.5,
-            dx = terrainH(x + e, z) - terrainH(x - e, z),
-            dz = terrainH(x, z + e) - terrainH(x, z - e),
-            slope = 1 - (2 * e) / Math.hypot(dx, 2 * e, dz),
-            noise = fbm(x * 0.025, z * 0.025, 3);
-          grassC.setHSL(0.25 + noise * 0.035, 0.36 + noise * 0.08, 0.34 + noise * 0.13);
-          rock.setHSL(0.58, 0.09, 0.4 + fbm(x * 0.03 + 7, z * 0.03, 2) * 0.15);
-          c.copy(grassC).lerp(
-            rock,
-            Math.max(sstep(0.2, 0.34, slope), sstep(110, 170, h) * sstep(0.1, 0.2, slope)),
+          const cell = coarseCell(gx, gz);
+          verts.push(
+            x,
+            coarseLerp(cell, (k) => p.getY(k)),
+            z,
           );
-          if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r * 1.15 && h < LAKE.y + 0.6)
-            c.lerp(new THREE.Color(0xb8a77c), 0.7);
-          cr = c.r;
-          cg = c.g;
-          cb = c.b;
+          for (let ch = 0; ch < 3; ch++) cols.push(coarseLerp(cell, (k) => col[k * 3 + ch]));
+        } else {
+          const h = terrainH(x, z);
+          terrainColor(x, z, h, c);
+          verts.push(x, h, z);
+          cols.push(c.r, c.g, c.b);
         }
-        verts.push(x, h, z);
         uvs.push(gx / N, 1 - gz / N);
-        cols.push(cr, cg, cb);
       }
     for (let j = 0; j < nz; j++)
       for (let i = 0; i < nx; i++) {
@@ -661,7 +667,7 @@ kbd {
     g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
     g.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
     g.setIndex(indices);
-    g.userData.lakeRefinement = { ix0, iz0, nx, nz, sub, baseCount, step };
+    g.userData.lakeRefinement = { ix0, iz0, nx, nz, sub, baseCount };
     g.deleteAttribute("normal");
     g.computeVertexNormals();
     // Match border normals to the neighbouring coarse vertices to avoid a toon seam.
@@ -670,19 +676,11 @@ kbd {
     for (let j = 0; j <= nz; j++)
       for (let i = 0; i <= nx; i++) {
         if (i !== 0 && j !== 0 && i !== nx && j !== nz) continue;
-        const gx = ix0 + i / sub,
-          gz = iz0 + j / sub,
-          ix = Math.min(N - 1, Math.floor(gx)),
-          iz = Math.min(N - 1, Math.floor(gz)),
-          u = gx - ix,
-          v = gz - iz,
-          k = iz * (N + 1) + ix;
-        const blend = (a, b, c, d) =>
-          u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
+        const cell = coarseCell(ix0 + i / sub, iz0 + j / sub);
         nv.set(
-          blend(normals.getX(k), normals.getX(k + 1), normals.getX(k + N + 1), normals.getX(k + N + 2)),
-          blend(normals.getY(k), normals.getY(k + 1), normals.getY(k + N + 1), normals.getY(k + N + 2)),
-          blend(normals.getZ(k), normals.getZ(k + 1), normals.getZ(k + N + 1), normals.getZ(k + N + 2)),
+          coarseLerp(cell, (k) => normals.getX(k)),
+          coarseLerp(cell, (k) => normals.getY(k)),
+          coarseLerp(cell, (k) => normals.getZ(k)),
         ).normalize();
         normals.setXYZ(baseCount + j * (nx + 1) + i, nv.x, nv.y, nv.z);
       }
@@ -718,11 +716,10 @@ kbd {
   rayTargets.push(ground);
   // Interpolate the rendered terrain triangles for small ground-level details.
   function surfaceHeight(x, z) {
-    const n = LOWEND ? 170 : 220,
+    const n = TERRAIN_DIVS,
       p = ground.geometry.attributes.position,
-      step = 1100 / n,
-      gx = (x + 550) / step,
-      gz = (z + 550) / step,
+      gx = (x + TERRAIN_SIZE / 2) / TERRAIN_STEP,
+      gz = (z + TERRAIN_SIZE / 2) / TERRAIN_STEP,
       ref = ground.geometry.userData.lakeRefinement;
     let ix, iz, u, v, k, stride;
     if (
@@ -749,11 +746,7 @@ kbd {
       stride = n + 1;
       k = iz * stride + ix;
     }
-    const a = p.getY(k),
-      b = p.getY(k + 1),
-      c = p.getY(k + stride),
-      d = p.getY(k + stride + 1);
-    return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
+    return triLerp(u, v, p.getY(k), p.getY(k + 1), p.getY(k + stride), p.getY(k + stride + 1));
   }
   const groundShadowMat = basic(0x253528, {
     map: dotTex,
@@ -873,7 +866,6 @@ kbd {
   }
   // Place shore details against the actual rendered terrain, not its coarser analytic approximation.
   {
-    const probe = surfaceHeight;
     const banks = [];
     for (let i = 0; i < 90; i++) {
       if (vnoise(i * 0.13 + 9, 4) < 0.43) continue;
@@ -883,8 +875,8 @@ kbd {
       for (let r = 13; r < 30; r += 0.65) {
         const x = LAKE.x + Math.cos(a) * r,
           z = LAKE.z + Math.sin(a) * r,
-          y = probe(x, z);
-        if (y !== null && Math.abs(y - LAKE.y - 0.12) < err) {
+          y = surfaceHeight(x, z);
+        if (Math.abs(y - LAKE.y - 0.12) < err) {
           best = [x, y, z, a];
           err = Math.abs(y - LAKE.y - 0.12);
         }
@@ -942,7 +934,7 @@ kbd {
         const d = rand(1.5, 4),
           px = x + (dx / len) * d + rand(-0.45, 0.45),
           pz = z + (dz / len) * d + rand(-0.45, 0.45);
-        if (probe(px, pz) < LAKE.y - 0.15) pads.push([px, pz, rand(0.14, 0.25)]);
+        if (surfaceHeight(px, pz) < LAKE.y - 0.15) pads.push([px, pz, rand(0.14, 0.25)]);
       }
     }
     const padGeo = new THREE.CircleGeometry(1, 12, 0, Math.PI * 1.9),
@@ -960,8 +952,7 @@ kbd {
   }
   // Weathered lakeside observatory: a small destination across the water.
   {
-    const x = LAKE.x + 7,
-      z = LAKE.z - 28,
+    const { x, z } = OBSERVATORY,
       y = terrainH(x, z),
       group = new THREE.Group(),
       stone = toon(0xa3a497, 0.1),
@@ -1559,26 +1550,14 @@ kbd {
       scene.add(shade(g));
     }
     // grass and flowers
-    const propClearings = [
-      [-2, -5],
-      [0, -6.5],
-      [2.2, -5],
-      [-4.5, -7],
-      [3.3, -4.6],
-      [-1, -8.5],
-      [-3.5, -3],
-      [-4.4, -3.6],
-      [-3.2, -4.1],
-      [4, -2.5],
-      [4.8, -3.3],
-    ];
+    const propClearings = Object.values(PROP_SPOTS).flat();
     const spot = () => {
       for (;;) {
         const a = rand(0, Math.PI * 2),
           r = 4.15 + 60 * Math.pow(Math.random(), 1.15),
           x = Math.cos(a) * r,
           z = Math.sin(a) * r;
-        if (Math.abs(x + 6.5) < 1.8 && Math.abs(z + 9.5) < 1.8) continue;
+        if (Math.abs(x - LEDGE.x) < 1.8 && Math.abs(z - LEDGE.z) < 1.8) continue;
         if (terrainH(x, z) < LAKE.y + 0.3) continue;
         if (propClearings.some(([px, pz]) => Math.hypot(x - px, z - pz) < 0.72)) continue;
         if (nearGatewayPath(x, z, -3) && gatewayStones.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 0.68))
@@ -1764,7 +1743,7 @@ kbd {
   {
     // the high ledge
     const m = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), stoneMat);
-    m.position.set(-6.5, 1.5, -9.5);
+    m.position.set(LEDGE.x, 1.5, LEDGE.z);
     scene.add(shade(m));
     rayTargets.push(m);
     addSolid(m, true);
@@ -2347,27 +2326,12 @@ kbd {
     mesh.lookAt(0, y, 0);
     return addBody(mesh, Object.assign({ home: true }, o));
   }
-  for (const [x, z] of [
-    [-2, -5],
-    [0, -6.5],
-    [2.2, -5],
-    [-4.5, -7],
-  ])
+  for (const [x, z] of PROP_SPOTS.dummy)
     placeBody(makeDummy(), x, 0.85, z, { h: 0.85, r: 0.3, kind: "dummy" });
-  for (const [x, z] of [
-    [-3.5, -3],
-    [-4.4, -3.6],
-    [-3.2, -4.1],
-    [4, -2.5],
-    [4.8, -3.3],
-  ])
-    placeBody(makeCrate(), x, 0.3, z, { h: 0.3, r: 0.36 });
-  for (const [x, z] of [
-    [3.3, -4.6],
-    [-1, -8.5],
-  ])
+  for (const [x, z] of PROP_SPOTS.crate) placeBody(makeCrate(), x, 0.3, z, { h: 0.3, r: 0.36 });
+  for (const [x, z] of PROP_SPOTS.barrel)
     placeBody(makeBarrel(), x, 0.4, z, { h: 0.4, r: 0.32, kind: "barrel" });
-  placeBody(makeCrate(0.5, 0xe0b13a), -6.5, 3.25, -9.5, { h: 0.25, r: 0.3, kind: "chest" });
+  placeBody(makeCrate(0.5, 0xe0b13a), LEDGE.x, 3.25, LEDGE.z, { h: 0.25, r: 0.3, kind: "chest" });
 
   function settle(v, step, dt) {
     const t = Math.round(v / step) * step;
