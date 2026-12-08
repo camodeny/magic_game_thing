@@ -186,9 +186,33 @@ const ground=(()=>{const SZ=1100,N=LOWEND?170:220,g=new THREE.PlaneGeometry(SZ,S
 ground.receiveShadow=true;scene.add(ground);rayTargets.push(ground);
 const waterTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#b0d8df';g.fillRect(0,0,256,256);
  for(let i=0;i<260;i++){const x=rand(0,256),y=rand(0,256),w=rand(4,25);g.strokeStyle=i%3?'rgba(242,255,249,0.17)':'rgba(52,126,148,0.12)';g.lineWidth=rand(0.5,2);g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+w*0.5,y+rand(-2,2),x+w,y);g.stroke();}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);return t;})();
-{ // lake
-  const w=new THREE.Mesh(new THREE.CircleGeometry(LAKE.r*1.25,48),new THREE.MeshToonMaterial({color:0x80b8c7,map:waterTex,gradientMap:gradTex,transparent:true,opacity:0.9}));
-  w.material.userData.rim=0.9;w.rotation.x=-Math.PI/2;w.position.set(LAKE.x,LAKE.y,LAKE.z);w.receiveShadow=true;scene.add(w);}
+{ // Water is pale over the shallows and deepens toward the basin.
+  const radius=LAKE.r*1.25,rings=30,segments=96,positions=[],uvs=[],colors=[],indices=[];
+  const shallow=new THREE.Color(0x8fc7bb),deep=new THREE.Color(0x2d7895),color=new THREE.Color();
+  for(let r=0;r<=rings;r++){const d=radius*r/rings;for(let i=0;i<=segments;i++){const a=i/segments*Math.PI*2,x=Math.cos(a)*d,z=Math.sin(a)*d;
+    positions.push(x,z,0);uvs.push(x/(radius*2)+0.5,z/(radius*2)+0.5);const depth=LAKE.y-terrainH(LAKE.x+x,LAKE.z-z);color.copy(shallow).lerp(deep,sstep(0.15,3.2,depth));colors.push(color.r,color.g,color.b);}}
+  for(let r=0;r<rings;r++)for(let i=0;i<segments;i++){const n=r*(segments+1)+i;indices.push(n,n+1,n+segments+1,n+1,n+segments+2,n+segments+1);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();
+  const mat=new THREE.MeshToonMaterial({color:0xffffff,map:waterTex,gradientMap:gradTex,vertexColors:true,side:THREE.DoubleSide});mat.userData.rim=0.35;
+  const w=new THREE.Mesh(g,mat);w.rotation.x=-Math.PI/2;w.position.set(LAKE.x,LAKE.y,LAKE.z);w.receiveShadow=true;scene.add(w);}
+// Place shore details against the actual rendered terrain, not its coarser analytic approximation.
+{const divisions=LOWEND?170:220,positions=ground.geometry.attributes.position,step=1100/divisions;
+ const probe=(x,z)=>{const gx=(x+550)/step,gz=(z+550)/step,ix=Math.floor(gx),iz=Math.floor(gz);if(ix<0||iz<0||ix>=divisions||iz>=divisions)return null;
+  const fx=gx-ix,fz=gz-iz,k=iz*(divisions+1)+ix,h00=positions.getY(k),h10=positions.getY(k+1),h01=positions.getY(k+divisions+1),h11=positions.getY(k+divisions+2);
+  return fx+fz<=1?h00+(h10-h00)*fx+(h01-h00)*fz:h11+(h01-h11)*(1-fx)+(h10-h11)*(1-fz);};
+ const banks=[];
+ for(let i=0;i<90;i++){if(vnoise(i*0.13+9,4)<0.43)continue;const a=i/90*Math.PI*2+rand(-0.018,0.018);let best=null,err=Infinity;for(let r=13;r<30;r+=0.65){const x=LAKE.x+Math.cos(a)*r,z=LAKE.z+Math.sin(a)*r,y=probe(x,z);if(y!==null&&Math.abs(y-LAKE.y-0.12)<err){best=[x,y,z,a];err=Math.abs(y-LAKE.y-0.12);}}if(best&&err<0.4)banks.push(best);}
+ const reedGeo=new THREE.ConeGeometry(0.045,1,4),reedMat=toon(0x728957,0.05),seedGeo=new THREE.CylinderGeometry(0.035,0.035,0.22,5),seedMat=toon(0x796044,0.05);
+ const count=banks.length*3,reeds=new THREE.InstancedMesh(reedGeo,reedMat,count),heads=new THREE.InstancedMesh(seedGeo,seedMat,count),o=new THREE.Object3D();let n=0;
+ for(const [x,y,z] of banks)for(let j=0;j<3;j++){const dx=rand(-0.35,0.35),dz=rand(-0.35,0.35),h=rand(0.55,1.15);o.position.set(x+dx,y+h/2,z+dz);o.rotation.set(rand(-0.12,0.12),rand(0,6),rand(-0.12,0.12));o.scale.set(1,h,1);o.updateMatrix();reeds.setMatrixAt(n,o.matrix);o.position.y=y+h; o.scale.set(1,1,1);o.updateMatrix();heads.setMatrixAt(n,o.matrix);n++;}
+ scene.add(reeds,heads);
+ const rockGeo=new THREE.IcosahedronGeometry(1,1),rockMat=toon(0x8d9c91,0.08),rocks=new THREE.InstancedMesh(rockGeo,rockMat,Math.ceil(banks.length/4));n=0;
+ for(let i=0;i<banks.length;i+=4){const [x,y,z]=banks[i],sz=rand(0.28,0.65);o.position.set(x,y+sz*0.12,z);o.rotation.set(rand(-0.3,0.3),rand(0,6),rand(-0.3,0.3));o.scale.set(sz*1.3,sz*0.55,sz);o.updateMatrix();rocks.setMatrixAt(n++,o.matrix);}scene.add(rocks);
+ // A few pads gather near sheltered parts of the shoreline.
+ const pads=[];for(let i=0;i<banks.length;i+=5){const [x,y,z]=banks[i],dx=LAKE.x-x,dz=LAKE.z-z,len=Math.hypot(dx,dz);for(let k=0;k<3;k++){const d=rand(1.5,4),px=x+dx/len*d+rand(-0.45,0.45),pz=z+dz/len*d+rand(-0.45,0.45);if(probe(px,pz)<LAKE.y-0.15)pads.push([px,pz,rand(0.22,0.42)]);}}
+ const padGeo=new THREE.CircleGeometry(1,12,0,Math.PI*1.9),padMat=toon(0x6c9254,0.08),padMesh=new THREE.InstancedMesh(padGeo,padMat,pads.length);n=0;
+ for(const [x,z,size] of pads){o.position.set(x,LAKE.y+0.035,z);o.rotation.set(-Math.PI/2,0,rand(0,6.28));o.scale.set(size,size,1);o.updateMatrix();padMesh.setMatrixAt(n++,o.matrix);}scene.add(padMesh);
+}
 // Sunlit ripples give the lake a sense of movement without expensive reflections.
 const lakeRipples=[];
 {const geo=new THREE.RingGeometry(0.96,1,40),mat=basic(0xc9edf1,{transparent:true,opacity:0.34,depthWrite:false,side:THREE.DoubleSide});
