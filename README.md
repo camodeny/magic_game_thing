@@ -8,26 +8,29 @@ Play it at https://camodeny.github.io/magic_game_thing/ in the Quest browser and
 
 ## Code layout
 
-There is no build step. `index.html` loads three.js r128 from a CDN, then the game scripts in `js/` in order. They are plain (non-module) scripts sharing one global scope, so code that runs while a file loads can only use what earlier files declare.
+There is no build step. `index.html` loads three.js r128 from a CDN, imports and initialises the [Rapier](https://rapier.rs) physics engine (`@dimforge/rapier3d-compat`, WebAssembly) from jsDelivr, then adds the game scripts in `js/` in order. They are plain (non-module) scripts sharing one global scope, so code that runs while a file loads can only use what earlier files declare.
 
-| File               | What it holds                                                            |
-| ------------------ | ------------------------------------------------------------------------ |
-| `js/config.js`     | Verbs and colours, ring layout, practice-yard layout                     |
-| `js/atmosphere.js` | Shared daylight palette, sun direction, sky shading for the sky and lake |
-| `js/render.js`     | Renderer, scene, sun and shadows, toon shading                           |
-| `js/sky.js`        | Sky dome, sun disc, clouds                                               |
-| `js/terrain.js`    | Terrain height function, ground mesh, height sampling                    |
-| `js/landmarks.js`  | Lake and shore, observatory, gateway arch, plaza, stepping stones        |
-| `js/vegetation.js` | Wind, grass, trees, boulders, flowers, per-frame scenery update          |
-| `js/solids.js`     | Static solids to stand on, the high ledge                                |
-| `js/effects.js`    | Particles and timed effects                                              |
-| `js/audio.js`      | Synthesized, spatialized sound                                           |
-| `js/bodies.js`     | Physics bodies, Shape reshaping, creations                               |
-| `js/spellbook.js`  | Rune glyphs, spellbook, hidden murals                                    |
-| `js/spells.js`     | The spell table: what every verb and combo does                          |
-| `js/input.js`      | Tether and grapple, controllers, mouse and keyboard                      |
-| `js/casting.js`    | The rune rings and casting flow                                          |
-| `js/main.js`       | Page buttons and the frame loop                                          |
+| File               | What it holds                                                             |
+| ------------------ | ------------------------------------------------------------------------- |
+| `js/config.js`     | Verbs and colours, ring layout, practice-yard layout                      |
+| `js/atmosphere.js` | Shared daylight palette, sun direction, sky shading for the sky and lake  |
+| `js/render.js`     | Renderer, scene, sun and shadows, toon shading                            |
+| `js/sky.js`        | Sky dome, sun disc, clouds                                                |
+| `js/terrain.js`    | Terrain height function, ground mesh, height sampling                     |
+| `js/physics.js`    | Rapier world, terrain heightfield, player collider, stepping, ray queries |
+| `js/landmarks.js`  | Lake and shore, observatory, gateway arch, plaza, stepping stones         |
+| `js/vegetation.js` | Wind, grass, trees, boulders, flowers, per-frame scenery update           |
+| `js/solids.js`     | Solids to stand on (box colliders that follow their meshes), the ledge    |
+| `js/effects.js`    | Particles and timed effects                                               |
+| `js/audio.js`      | Synthesized, spatialized sound                                            |
+| `js/bodies.js`     | Rapier rigid bodies for props, spell states, Shape reshaping, creations   |
+| `js/spellbook.js`  | Rune glyphs, spellbook, hidden murals                                     |
+| `js/spells.js`     | The spell table: what every verb and combo does                           |
+| `js/input.js`      | Tether and grapple, controllers, mouse and keyboard                       |
+| `js/casting.js`    | The rune rings and casting flow                                           |
+| `js/main.js`       | Page buttons and the frame loop                                           |
+
+Spells never call Rapier directly. They read `b.mesh.position`, write `b.vel` and `b.av`, and set the spell timers (`hold`, `float`, `tether`, `wellT`). `updateBodies` in `js/bodies.js` copies those into Rapier before each step and reads the results back.
 
 Change the daylight palette in `js/atmosphere.js` to keep fog, sunlight, sky, and water in sync. Landscape materials live in `js/terrain.js` and `js/landmarks.js`, with no dependency on the spell table.
 

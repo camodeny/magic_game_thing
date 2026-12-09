@@ -1,26 +1,57 @@
 // Static solids that bodies and the player stand on, and the high ledge.
-// ---------- solids, ground height
+// Each solid is a box collider that follows its mesh: fixed when permanent,
+// kinematic otherwise so it can rise out of the ground and push props as it goes.
+// ---------- solids
 const solids = [];
+const solidPos = new V3(),
+  solidQuat = new THREE.Quaternion(),
+  solidScale = new V3(),
+  solidBox = new THREE.Box3();
+function solidExtents(s) {
+  s.mesh.updateWorldMatrix(true, false);
+  s.mesh.matrixWorld.decompose(solidPos, solidQuat, solidScale);
+  const g = s.mesh.geometry;
+  if (!g.boundingBox) g.computeBoundingBox();
+  solidBox.copy(g.boundingBox);
+  const size = solidBox.getSize(tv1).multiply(solidScale).multiplyScalar(0.5);
+  return { x: Math.max(0.005, size.x), y: Math.max(0.005, size.y), z: Math.max(0.005, size.z) };
+}
 function addSolid(mesh, perm) {
-  const s = { mesh, box: new THREE.Box3().setFromObject(mesh), perm };
+  const s = { mesh, perm };
+  const he = solidExtents(s),
+    centre = solidBox.getCenter(tv1).multiply(solidScale);
+  s.rb = world.createRigidBody(
+    (perm ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.kinematicPositionBased())
+      .setTranslation(solidPos.x, solidPos.y, solidPos.z)
+      .setRotation(solidQuat),
+  );
+  s.col = world.createCollider(
+    RAPIER.ColliderDesc.cuboid(he.x, he.y, he.z)
+      .setTranslation(centre.x, centre.y, centre.z)
+      .setFriction(0.8)
+      .setCollisionGroups(GROUND_GROUPS),
+    s.rb,
+  );
+  s.he = he;
   solids.push(s);
   return s;
 }
-function groundAt(x, z, refY) {
-  let h = terrainH(x, z);
-  for (const s of solids) {
-    const b = s.box;
-    if (
-      x > b.min.x - 0.05 &&
-      x < b.max.x + 0.05 &&
-      z > b.min.z - 0.05 &&
-      z < b.max.z + 0.05 &&
-      b.max.y <= refY + 0.5 &&
-      b.max.y > h
-    )
-      h = b.max.y;
+// Call after moving, turning or scaling a kinematic solid's mesh.
+function syncSolid(s) {
+  const he = solidExtents(s);
+  moveKinematic(s.rb, solidPos, solidQuat);
+  if (Math.abs(he.x - s.he.x) + Math.abs(he.y - s.he.y) + Math.abs(he.z - s.he.z) > 1e-4) {
+    s.col.setHalfExtents(he);
+    s.col.setTranslationWrtParent(solidBox.getCenter(tv1).multiply(solidScale));
+    s.he = he;
   }
-  return h;
+}
+function removeSolid(s) {
+  const k = solids.indexOf(s);
+  if (k < 0) return;
+  solids.splice(k, 1);
+  kinematicMoves.delete(s.rb);
+  world.removeRigidBody(s.rb);
 }
 const stoneMat = toon(0xa9a39a);
 {

@@ -219,10 +219,11 @@ function rise(mesh, toY, dur, solid) {
   let t = 0;
   addFx((dt) => {
     t += dt;
+    // Solids ease in as well as out: they carry props on top with them, and a sudden start would fling them.
     const k = Math.min(1, t / dur),
-      e = 1 - (1 - k) ** 3;
+      e = solid ? k * k * (3 - 2 * k) : 1 - (1 - k) ** 3;
     mesh.position.y = fromY + (toY - fromY) * e;
-    if (solid) solid.box.setFromObject(mesh);
+    if (solid) syncSolid(solid);
     return k < 1 && !mesh.userData.gone;
   });
 }
