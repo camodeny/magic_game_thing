@@ -26,11 +26,13 @@ There is no build step. `index.html` loads three.js r128 from a CDN, imports and
 | `js/bodies.js`     | Rapier rigid bodies for props, spell states, Shape reshaping, creations   |
 | `js/spellbook.js`  | Rune glyphs, spellbook, hidden murals                                     |
 | `js/spells.js`     | The spell table: what every verb and combo does                           |
+| `js/properties.js` | Property states (friction, polarity, heat), fire, and the 3-change budget |
+| `js/puzzles.js`    | Puzzle areas (the Lodestone Run), heavy and fixed bodies                  |
 | `js/input.js`      | Tether and grapple, controllers, mouse and keyboard                       |
 | `js/casting.js`    | The rune rings and casting flow                                           |
 | `js/main.js`       | Page buttons and the frame loop                                           |
 
-Spells never call Rapier directly. They read `b.mesh.position`, write `b.vel` and `b.av`, and set the spell timers (`hold`, `float`, `tether`, `wellT`). `updateBodies` in `js/bodies.js` copies those into Rapier before each step and reads the results back.
+Spells never call Rapier directly. They read `b.mesh.position`, write `b.vel` and `b.av`, and set the spell timers (`hold`, `float`, `tether`, `wellT`) and flags (`stuck`, `mass`, `fixed`, property states). `updateBodies` in `js/bodies.js` copies those into Rapier before each step and reads the results back.
 
 Change the daylight palette in `js/atmosphere.js` to keep fog, sunlight, sky, and water in sync. Landscape materials live in `js/terrain.js` and `js/landmarks.js`, with no dependency on the spell table.
 

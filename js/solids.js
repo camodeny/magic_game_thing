@@ -3,6 +3,7 @@
 // kinematic otherwise so it can rise out of the ground and push props as it goes.
 // ---------- solids
 const solids = [];
+const solidByCollider = new Map();
 const solidPos = new V3(),
   solidQuat = new THREE.Quaternion(),
   solidScale = new V3(),
@@ -33,6 +34,7 @@ function addSolid(mesh, perm) {
     s.rb,
   );
   s.he = he;
+  solidByCollider.set(s.col.handle, s);
   solids.push(s);
   return s;
 }
@@ -51,6 +53,7 @@ function removeSolid(s) {
   if (k < 0) return;
   solids.splice(k, 1);
   kinematicMoves.delete(s.rb);
+  solidByCollider.delete(s.col.handle);
   world.removeRigidBody(s.rb);
 }
 const stoneMat = toon(0xa9a39a);

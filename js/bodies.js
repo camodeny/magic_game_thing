@@ -5,7 +5,7 @@
 // ---------- bodies
 const bodies = [];
 const colliderBody = new Map();
-const SHAPE_BY_KIND = { dummy: "cylinder", barrel: "cylinder", orb: "ball", boulder: "hull" };
+const SHAPE_BY_KIND = { dummy: "capsule", barrel: "cylinder", orb: "ball", boulder: "hull" };
 // The mesh's bounds in its own frame at scale 1, and its vertices when it is a single mesh.
 function localShape(mesh) {
   const p = mesh.position.clone(),
@@ -43,7 +43,10 @@ function colliderDesc(b, k) {
   // A ball squashed by Shape is no longer a ball.
   if (shape === "ball" && b.sx !== b.sy) shape = L.points ? "hull" : "box";
   if (shape === "ball") d = RAPIER.ColliderDesc.ball(Math.max(L.hx, L.hy, L.hz) * sx);
-  else if (shape === "cylinder") d = RAPIER.ColliderDesc.cylinder(L.hy * sy, ((L.hx + L.hz) / 2) * sx);
+  else if (shape === "capsule") {
+    const r = ((L.hx + L.hz) / 2) * sx;
+    d = RAPIER.ColliderDesc.capsule(Math.max(0.01, L.hy * sy - r), r);
+  } else if (shape === "cylinder") d = RAPIER.ColliderDesc.cylinder(L.hy * sy, ((L.hx + L.hz) / 2) * sx);
   else if (shape === "hull" && L.points) {
     const pts = L.points.slice();
     for (let i = 0; i < pts.length; i += 3) {
@@ -58,7 +61,9 @@ function colliderDesc(b, k) {
   return d
     .setRestitution(b.bounce)
     .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max)
-    .setFriction(b.kind === "orb" ? 0.3 : 0.7)
+    .setFriction(b.friction[0])
+    .setFrictionCombineRule(b.friction[1])
+    .setDensity(b.density)
     .setCollisionGroups(BODY_GROUPS)
     .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS);
 }
@@ -67,6 +72,7 @@ function fitCollider(b, k = 1) {
   const key = `${b.sx.toFixed(3)},${b.sy.toFixed(3)},${k.toFixed(3)}`;
   if (key === b.colKey) return;
   b.colKey = key;
+  b.colK = k;
   if (b.col) {
     colliderBody.delete(b.col.handle);
     world.removeCollider(b.col, true);
@@ -107,7 +113,10 @@ function addBody(mesh, o) {
     form: null,
     morph: 0,
     spikes: null,
+    density: 1,
   };
+  // properties.js loads later, so start from normal friction; updateBodies applies property states.
+  b.friction = [b.kind === "orb" ? 0.3 : 0.7, RAPIER.CoefficientCombineRule.Average];
   b.shape = o.shape || SHAPE_BY_KIND[b.kind] || "box";
   b.local = localShape(mesh);
   const p = mesh.position;
@@ -119,7 +128,7 @@ function addBody(mesh, o) {
       .setCcdEnabled(true),
   );
   fitCollider(b);
-  // Training dummies are weighted at the base, so they wobble back upright.
+  // Training dummies have a rounded base weighted below its centre, so they roll back upright.
   if (b.kind === "dummy")
     b.rb.setAdditionalMassProperties(
       6,
@@ -158,6 +167,7 @@ function killBody(b) {
   const i = rayTargets.indexOf(b.mesh);
   if (i >= 0) rayTargets.splice(i, 1);
   if (tethered === b) releaseTether();
+  clearProps(b);
   if (b.home) {
     b.rb.setEnabled(false);
     after(4, () => {
@@ -186,6 +196,8 @@ function resetBody(b) {
   b.lv.set(0, 0, 0);
   b.lav.set(0, 0, 0);
   b.hold = b.float = b.tether = b.wellT = 0;
+  b.inWell = null;
+  clearProps(b);
   b.mode = null;
   b.rb.setEnabled(true);
   b.rb.setTranslation(b.home, true);
@@ -258,9 +270,12 @@ function setSpikes(b, on) {
 function shove(b, v) {
   if (tethered === b) releaseTether();
   b.vel.add(v);
+  b.stuck = 0;
   b.hold = 0;
   b.float = 0;
-  b.av.set(rand(-5, 5), rand(-5, 5), rand(-5, 5));
+  // heavy bodies (puzzles.js) barely spin, or a push on a slick floor would send them sideways
+  const spin = 5 / massOf(b);
+  b.av.set(rand(-spin, spin), rand(-spin, spin), rand(-spin, spin));
   b.flash = 0.3;
 }
 function makeCrate(s = 0.6, col = 0xb5793f) {
@@ -318,25 +333,39 @@ for (const [x, z] of PROP_SPOTS.barrel)
   placeBody(makeBarrel(), x, 0.4, z, { h: 0.4, r: 0.32, kind: "barrel" });
 placeBody(makeCrate(0.5, 0xe0b13a), LEDGE.x, 3.25, LEDGE.z, { h: 0.25, r: 0.3, kind: "chest" });
 
-// Each spell state maps to [gravity scale, linear damping, dominance]. Held and tethered
-// bodies dominate the others, so props bounce off them instead of shoving them.
+// Each spell state maps to [gravity scale, linear damping, dominance]. Held, tethered and
+// stuck bodies dominate the others, so props bounce off them instead of shoving them.
+// Fixed bodies (puzzles.js) become Rapier fixed bodies and never move.
 const BODY_MODES = {
+  fixed: [0, 0, 0],
   free: [1, 0.05, 0],
+  drawn: [1, 5, 0],
   float: [-1 / 9.8, 0.9, 0],
   hold: [0, 6, 1],
+  stuck: [0, 0, 1],
   tether: [0, 0, 1],
   well: [0, 0, 0],
 };
 function bodyMode(b) {
-  return b.tether > 0
-    ? "tether"
-    : b.wellT > 0
-      ? "well"
-      : b.hold > 0
-        ? "hold"
-        : b.float > 0
-          ? "float"
-          : "free";
+  if (b.fixed) return "fixed";
+  if (b.tether > 0) return "tether";
+  if (b.wellT > 0) return "well";
+  if (b.hold > 0) return "hold";
+  if (b.stuck) return "stuck";
+  if (b.float > 0) return "float";
+  // Drawn by a magnet: friction is lifted and drag takes its place, so even a weak pull moves it.
+  return clockT - (b.drawnT ?? -9) < 0.1 ? "drawn" : "free";
+}
+// Whether a sticky body is pressed against the side of a solid (properties.js sticks it there).
+function touchingWall(b) {
+  let wall = false;
+  world.contactPairsWith(b.col, (other) => {
+    if (wall || !solidByCollider.has(other.handle)) return;
+    world.contactPair(b.col, other, (m) => {
+      if (m.numContacts() && Math.abs(m.normal().y) < 0.5) wall = true;
+    });
+  });
+  return wall;
 }
 function updateBodies(dt) {
   for (const b of bodies) {
@@ -354,6 +383,25 @@ function updateBodies(dt) {
       const f = Math.max(0, Math.min(1, b.flash * 2));
       for (const m of b.mats) if (m.emissive) m.emissive.setRGB(f * 0.9, f * 0.75, f * 0.3);
     }
+    if (b.fixed) {
+      b.vel.set(0, 0, 0);
+      b.av.set(0, 0, 0);
+    }
+    // heavy ones take only part of any push (puzzles.js), and weigh more in collisions
+    if (b.mass > 1) heavyStep(b);
+    if ((b.mass || 1) !== b.density) {
+      b.density = b.mass || 1;
+      b.col.setDensity(b.density);
+    }
+    // property states (properties.js) set the collider's friction
+    const fr = b.mode === "drawn" ? [0, RAPIER.CoefficientCombineRule.Min] : frictionCoef(b);
+    if (fr[0] !== b.friction[0] || fr[1] !== b.friction[1]) {
+      b.friction = fr;
+      // Contacts keep the friction they were made with, so rebuild the collider to apply it now.
+      b.colKey = null;
+      fitCollider(b, b.colK);
+    }
+    if (b.stuck && frictionLevel(b) !== 1) b.stuck = 0;
     if (b.tether > 0) {
       b.tether -= dt;
       const want = tetherPoint().sub(b.mesh.position).multiplyScalar(12);
@@ -366,10 +414,15 @@ function updateBodies(dt) {
     } else if (b.hold > 0) {
       b.hold -= dt;
       b.av.set(0, 0.6, 0);
+    } else if (b.stuck) {
+      b.vel.set(0, 0, 0);
+      b.av.set(0, 0, 0);
     } else if (b.float > 0) b.float -= dt;
     const mode = bodyMode(b);
     if (mode !== b.mode) {
       const [g, damp, dom] = BODY_MODES[mode];
+      if (mode === "fixed" || b.mode === "fixed")
+        b.rb.setBodyType(mode === "fixed" ? RAPIER.RigidBodyType.Fixed : RAPIER.RigidBodyType.Dynamic, true);
       b.mode = mode;
       b.rb.setGravityScale(g, true);
       b.rb.setLinearDamping(damp);
@@ -381,17 +434,23 @@ function updateBodies(dt) {
   }
   syncPlayerCollider();
   stepWorld(dt);
-  // Spiked bodies shatter whatever they hit hard enough.
+  // Spiked bodies shatter whatever they hit hard enough; frozen ones shatter on a hard knock.
   const pierced = [];
   physEvents.drainCollisionEvents((h1, h2, started) => {
     if (!started) return;
     const a = colliderBody.get(h1),
       c = colliderBody.get(h2);
-    if (!a || !c || a.dead || c.dead || !a.spikes === !c.spikes) return;
-    const [spiked, hit] = a.spikes ? [a, c] : [c, a];
-    if (hit.kind === "debris") return;
-    tv1.subVectors(hit.mesh.position, spiked.mesh.position).normalize();
-    if (tv2.subVectors(hit.pv, spiked.pv).dot(tv1) < -2.5) pierced.push(hit);
+    if (!a || !c || a.dead || c.dead) return;
+    tv1.subVectors(c.mesh.position, a.mesh.position).normalize();
+    const rel = tv2.subVectors(c.pv, a.pv).dot(tv1);
+    if (rel < -2.5 && !a.spikes !== !c.spikes) {
+      const hit = a.spikes ? c : a;
+      if (hit.kind !== "debris") pierced.push(hit);
+    }
+    if (rel < -4) {
+      if (isBrittle(a)) pierced.push(a);
+      if (isBrittle(c)) pierced.push(c);
+    }
   });
   for (const b of bodies) {
     if (b.dead) continue;
@@ -404,15 +463,17 @@ function updateBodies(dt) {
     b.av.copy(b.lav);
     // An impact is any change in velocity that gravity doesn't explain.
     b.thudT -= dt;
-    if (b.mode === "free" || b.mode === "float") {
+    if (b.mode === "free" || b.mode === "float" || b.mode === "drawn") {
       const g = BODY_MODES[b.mode][0] * 9.8 * dt,
         hit = Math.hypot(b.vel.x - b.pv.x, b.vel.y - b.pv.y + g, b.vel.z - b.pv.z);
+      if (hit > 6 && isBrittle(b)) pierced.push(b);
       if (hit > 2.5 && b.thudT <= 0) {
         b.thudT = 0.15;
         sndThud(p, hit, b.kind);
         if (hit > 5) burst(p.clone().setY(p.y - b.h), 0xcdbf9a, 8, 1.5, 0.5, 0.5, 0.6);
       }
     }
+    if (b.mode === "free" && frictionLevel(b) === 1 && touchingWall(b)) propsHitWall(b);
     if (p.y < -30 || p.length() > 90) {
       if (b.home) resetBody(b);
       else killBody(b);

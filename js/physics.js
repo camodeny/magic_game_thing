@@ -28,6 +28,7 @@ const PHYS_SPAN = 200,
         -PHYS_SPAN / 2 + (i * PHYS_SPAN) / n,
       );
   world.createCollider(
+    // No FIX_INTERNAL_EDGES: in Rapier 0.21 it lets round shapes fall through at some spots.
     RAPIER.ColliderDesc.heightfield(n, n, h, { x: PHYS_SPAN, y: 1, z: PHYS_SPAN })
       .setFriction(0.8)
       .setCollisionGroups(GROUND_GROUPS),
