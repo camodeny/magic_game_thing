@@ -92,6 +92,7 @@ renderer.setAnimationLoop(() => {
   $("cross").style.display = renderer.xr.isPresenting ? "none" : "block";
   if (cast.active) updateCast(dt);
   updateBodies(dt);
+  updateProps(dt);
   runEffects(dt);
   updateParticles(dt);
   updateScenery(dt);
