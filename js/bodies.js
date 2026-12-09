@@ -60,6 +60,7 @@ function killBody(b) {
   const i = rayTargets.indexOf(b.mesh);
   if (i >= 0) rayTargets.splice(i, 1);
   if (tethered === b) releaseTether();
+  clearProps(b);
   if (b.home)
     after(4, () => {
       if (b.dead) resetBody(b);
@@ -81,6 +82,7 @@ function resetBody(b) {
   b.vel.set(0, 0, 0);
   b.av.set(0, 0, 0);
   b.hold = b.float = b.tether = b.wellT = 0;
+  clearProps(b);
   burst(b.mesh.position, 0xffffff, 16, 1.5, 0.6);
 }
 // Shape: bodies can be reshaped (sx = width factor, sy = height factor) and spiked
@@ -140,6 +142,7 @@ function setSpikes(b, on) {
 function shove(b, v) {
   if (tethered === b) releaseTether();
   b.vel.add(v);
+  b.stuck = 0;
   b.hold = 0;
   b.float = 0;
   b.av.set(rand(-5, 5), rand(-5, 5), rand(-5, 5));
@@ -205,6 +208,7 @@ function settle(v, step, dt) {
   return v + (t - v) * (1 - Math.exp(-dt * 6));
 }
 function updateBodies(dt) {
+  const pierced = [];
   for (const b of bodies) {
     if (b.dead) continue;
     const p = b.mesh.position;
@@ -244,6 +248,14 @@ function updateBodies(dt) {
       b.mesh.rotation.y += dt * 0.6;
       continue;
     }
+    // a Sticky object stuck to a wall stays put until shoved or its friction changes (properties.js)
+    if (b.stuck) {
+      if (frictionLevel(b) === 1) {
+        b.vel.set(0, 0, 0);
+        continue;
+      }
+      b.stuck = 0;
+    }
     if (b.float > 0) {
       b.float -= dt;
       b.vel.y += 1.0 * dt;
@@ -254,6 +266,7 @@ function updateBodies(dt) {
     b.mesh.rotation.y += b.av.y * dt;
     b.mesh.rotation.z += b.av.z * dt;
     b.av.multiplyScalar(Math.exp(-dt * 1.5));
+    let hitWall = false;
     for (const s of solids) {
       const bx = s.box;
       if (p.y - b.h < bx.max.y - 0.08 && p.y + b.h > bx.min.y) {
@@ -269,23 +282,29 @@ function updateBodies(dt) {
             m = Math.min(a, c, d, e);
           if (m === a) {
             p.x = x0;
+            hitWall = true;
             if (b.vel.x > 0) b.vel.x *= -0.3;
           } else if (m === c) {
             p.x = x1;
+            hitWall = true;
             if (b.vel.x < 0) b.vel.x *= -0.3;
           } else if (m === d) {
             p.z = z0;
+            hitWall = true;
             if (b.vel.z > 0) b.vel.z *= -0.3;
           } else {
             p.z = z1;
+            hitWall = true;
             if (b.vel.z < 0) b.vel.z *= -0.3;
           }
         }
       }
     }
+    if (hitWall) propsHitWall(b);
     const gy = groundAt(p.x, p.z, p.y - b.h) + b.h;
     if (p.y <= gy) {
       p.y = gy;
+      if (b.vel.y < -6 && isBrittle(b)) pierced.push(b);
       if (b.vel.y < -2.5) {
         sndThud(p, -b.vel.y, b.kind);
         if (b.vel.y < -5) burst(p, 0xcdbf9a, 8, 1.5, 0.5, 0.5, 0.6);
@@ -294,7 +313,8 @@ function updateBodies(dt) {
         b.vel.y = -b.vel.y * b.bounce;
         if (b.vel.y < 0.6) b.vel.y = 0;
       }
-      const f = Math.exp(-dt * (b.kind === "orb" ? 0.6 : 5));
+      const f = Math.exp(-dt * groundDrag(b));
+      propsOnGround(b, dt);
       b.vel.x *= f;
       b.vel.z *= f;
       b.av.multiplyScalar(Math.exp(-dt * 4));
@@ -309,7 +329,6 @@ function updateBodies(dt) {
       else killBody(b);
     }
   }
-  const pierced = [];
   for (let i = 0; i < bodies.length; i++) {
     const a = bodies[i];
     if (a.dead) continue;
@@ -333,6 +352,11 @@ function updateBodies(dt) {
         if (rel < -2.5) {
           if (a.spikes && !c.spikes && c.kind !== "debris") pierced.push(c);
           else if (c.spikes && !a.spikes && a.kind !== "debris") pierced.push(a);
+        }
+        // Frozen objects are brittle: a hard knock shatters them.
+        if (rel < -4) {
+          if (isBrittle(a)) pierced.push(a);
+          if (isBrittle(c)) pierced.push(c);
         }
         if (rel < 0) {
           const im = -rel * 0.6;
