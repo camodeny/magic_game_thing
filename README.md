@@ -26,6 +26,7 @@ There is no build step. `index.html` loads three.js r128 from a CDN, then the ga
 | `js/spellbook.js`  | Rune glyphs, spellbook, hidden murals                                     |
 | `js/spells.js`     | The spell table: what every verb and combo does                           |
 | `js/properties.js` | Property states (friction, polarity, heat), fire, and the 3-change budget |
+| `js/puzzles.js`    | Puzzle areas (the Lodestone Run), heavy and fixed bodies                  |
 | `js/input.js`      | Tether and grapple, controllers, mouse and keyboard                       |
 | `js/casting.js`    | The rune rings and casting flow                                           |
 | `js/main.js`       | Page buttons and the frame loop                                           |

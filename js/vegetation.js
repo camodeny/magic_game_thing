@@ -348,6 +348,7 @@ function updateStreaks(dt) {
         z = Math.sin(a) * r;
       if (Math.abs(x - LEDGE.x) < 1.8 && Math.abs(z - LEDGE.z) < 1.8) continue;
       if (terrainH(x, z) < LAKE.y + 0.3) continue;
+      if (x > 6.8 && x < 16.4 && z > -2.9 && z < 2) continue; // the Lodestone Run (puzzles.js)
       if (propClearings.some(([px, pz]) => Math.hypot(x - px, z - pz) < 0.72)) continue;
       if (nearGatewayPath(x, z, -3) && gatewayStones.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 0.68))
         continue;

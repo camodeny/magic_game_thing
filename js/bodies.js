@@ -82,6 +82,7 @@ function resetBody(b) {
   b.vel.set(0, 0, 0);
   b.av.set(0, 0, 0);
   b.hold = b.float = b.tether = b.wellT = 0;
+  b.inWell = null;
   clearProps(b);
   burst(b.mesh.position, 0xffffff, 16, 1.5, 0.6);
 }
@@ -225,6 +226,13 @@ function updateBodies(dt) {
       const f = Math.max(0, Math.min(1, b.flash * 2));
       for (const m of b.mats) if (m.emissive) m.emissive.setRGB(f * 0.9, f * 0.75, f * 0.3);
     }
+    // fixed bodies never move; heavy ones take only part of any push (puzzles.js)
+    if (b.fixed) {
+      b.vel.set(0, 0, 0);
+      b.av.set(0, 0, 0);
+      continue;
+    }
+    if (b.mass > 1) heavyStep(b);
     if (b.tether > 0) {
       b.tether -= dt;
       const tp = tetherPoint();
@@ -342,8 +350,8 @@ function updateBodies(dt) {
       const d = tv1.length();
       if (d < min && d > 1e-4) {
         tv1.divideScalar(d);
-        const ia = a.hold > 0 || a.tether > 0 ? 0 : 1,
-          ic = c.hold > 0 || c.tether > 0 ? 0 : 1;
+        const ia = a.hold > 0 || a.tether > 0 ? 0 : 1 / massOf(a),
+          ic = c.hold > 0 || c.tether > 0 ? 0 : 1 / massOf(c);
         if (ia + ic === 0) continue;
         const ov = min - d;
         pa.addScaledVector(tv1, (-ov * ia) / (ia + ic));
