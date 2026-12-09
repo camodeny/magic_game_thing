@@ -93,6 +93,7 @@ renderer.setAnimationLoop(() => {
   if (cast.active) updateCast(dt);
   updateBodies(dt);
   updateProps(dt);
+  updatePuzzles(dt);
   runEffects(dt);
   updateParticles(dt);
   updateScenery(dt);

@@ -255,7 +255,7 @@ function updateProps(dt) {
   for (const e of [...propEffects]) if (e.body.dead || clockT > e.until) dropEffect(e);
 
   // Magnetism: attract-charged objects pull toward each other; repel-charged ones push everything away.
-  const free = (b) => !b.dead && !(b.hold > 0) && !(b.tether > 0) && !(b.wellT > 0);
+  const free = (b) => !b.dead && !b.fixed && !(b.hold > 0) && !(b.tether > 0) && !(b.wellT > 0);
   const charged = bodies.filter((b) => !b.dead && propLevel(b, "polarity") !== 0);
   for (const a of charged) {
     const pa = a.mesh.position;
@@ -267,7 +267,12 @@ function updateProps(dt) {
         if (d > 9 || d < 1e-3) continue;
         const touching = d < a.r + o.r + 0.08;
         if (touching) a.vel.multiplyScalar(Math.exp(-dt * 8));
-        else a.vel.addScaledVector(tv1.divideScalar(d), 14 * (1 - d / 9) * dt);
+        // the lighter object does most of the moving
+        else
+          a.vel.addScaledVector(
+            tv1.divideScalar(d),
+            14 * (1 - d / 9) * dt * Math.min(1, massOf(o) / massOf(a)),
+          );
       }
     } else {
       for (const o of bodies) {
@@ -276,8 +281,9 @@ function updateProps(dt) {
         tv1.y = 0;
         const d = tv1.length();
         if (d > 3.5 || d < 1e-3) continue;
-        o.vel.addScaledVector(tv1.divideScalar(d), 18 * (1 - d / 3.5) * dt);
-        o.vel.y += 3 * (1 - d / 3.5) * dt;
+        const k = ((1 - d / 3.5) * dt) / massOf(o);
+        o.vel.addScaledVector(tv1.divideScalar(d), 18 * k);
+        o.vel.y += 3 * k;
         o.stuck = 0;
       }
     }
