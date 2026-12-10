@@ -89,9 +89,11 @@
         document.getElementById("vr").textContent = "Physics failed to load. Reload to retry.";
         throw e;
       }
+      // A fresh address each minute, so a reload always picks up the latest deploy instead of a cached script.
+      const stamp = Math.floor(Date.now() / 60000);
       for (const name of GAME) {
         const s = document.createElement("script");
-        s.src = `js/${name}.js`;
+        s.src = `js/${name}.js?v=${stamp}`;
         s.async = false;
         document.body.append(s);
       }
