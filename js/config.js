@@ -39,15 +39,26 @@ const PROP_SPOTS = {
   ],
 };
 let alwaysRings = false;
-// Two-ring test, switched on from the launch panel (or ?rings=2 in the address) and remembered between visits:
-// a second verb ring lies flat through the first, so pushing the hand away or pulling it toward you picks from
-// six more slots. They are placeholders with no spells yet.
-let FLAT_RING = new URLSearchParams(location.search).get("rings") === "2";
+// Two-ring test, switched on from the launch panel (or ?rings=2 in the address) and remembered between visits.
+// Two upright rings cross like an X seen from above, each turned 45 degrees from the face. They share the slot
+// at the top and the one at the bottom, so there are ten in all, at least 60 degrees apart. The verb ring's right
+// side swings away from you; the second ring's right side swings toward you, and its four own slots are
+// placeholders with no spells yet. Everything is drawn larger.
+let TWO_RINGS = new URLSearchParams(location.search).get("rings") === "2";
 try {
-  FLAT_RING = FLAT_RING || localStorage.getItem("runerings.tworings") === "1";
+  TWO_RINGS = TWO_RINGS || localStorage.getItem("runerings.tworings") === "1";
 } catch (e) {}
-const FLAT_SLOTS = ["Away", "Right far", "Right near", "Toward", "Left near", "Left far"];
-const FLAT_COLOR = "#b9a4ff";
+// second-ring slots: angle round the ring in degrees from its top, and a name
+const RING2_SLOTS = [
+  [60, "Up right"],
+  [120, "Down right"],
+  [240, "Down left"],
+  [300, "Up left"],
+];
+const RING2_SCALE = 1.4,
+  RING2_DISC = 0.75,
+  LEAN = Math.SQRT1_2;
+const RING2_COLOR = "#b9a4ff";
 const tv1 = new V3(),
   tv2 = new V3(),
   tq = new THREE.Quaternion();

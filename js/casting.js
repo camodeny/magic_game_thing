@@ -67,18 +67,14 @@ function knownMods() {
     sp = SPELLS[k];
   return sp && discovered.has(k) ? sp : null;
 }
-// Two-ring test (FLAT_RING): the rings stand level with the ground and turn only with the head's heading,
-// so "away" is always straight ahead. The slot discs still turn to face the eye.
+// Two-ring test (TWO_RINGS): where a slot sits, as a direction from the rings' centre in the face's frame
+// (x right, y up, z toward the face). Both rings are upright; ring 1's right side swings away from the face,
+// ring 2's swings toward it.
 const ringLineGeo = new THREE.RingGeometry(SLOT_R - 0.0012, SLOT_R + 0.0012, 64);
-const slotQ = new THREE.Quaternion();
-function levelFrame(camQ, out) {
-  tv1.set(0, 0, -1).applyQuaternion(camQ);
-  if (Math.hypot(tv1.x, tv1.z) < 0.3) {
-    // looking nearly straight down or up: take the heading from the top of the head instead
-    const s = tv1.y > 0 ? -1 : 1;
-    tv1.set(0, s, 0).applyQuaternion(camQ);
-  }
-  return out.setFromAxisAngle(UP, Math.atan2(-tv1.x, -tv1.z));
+function leanDir(deg, toward) {
+  const a = THREE.MathUtils.degToRad(deg),
+    side = Math.sin(a) * LEAN;
+  return new V3(side, Math.cos(a), toward ? side : -side);
 }
 function nearestSlot(local) {
   let best = -1,
@@ -127,6 +123,9 @@ function buildRing() {
   grp.add(guide);
   grp.userData.guide = guide;
   const geo = new THREE.PlaneGeometry(SLOT_SIZE, SLOT_SIZE);
+  const two = TWO_RINGS && cast.level === "verb",
+    disc = TWO_RINGS ? RING2_DISC : 1;
+  if (TWO_RINGS) grp.scale.setScalar(RING2_SCALE);
   slots.forEach((s, i) => {
     if (!s) {
       grp.userData.meshes.push(null);
@@ -143,39 +142,40 @@ function buildRing() {
       }),
     );
     const a = (i * Math.PI) / 3;
-    m.userData.dir = new V3(Math.sin(a), Math.cos(a), 0);
+    m.userData.dir = two ? leanDir(i * 60, false) : new V3(Math.sin(a), Math.cos(a), 0);
     m.position.copy(m.userData.dir).multiplyScalar(SLOT_R);
     m.renderOrder = 1000;
     m.userData.base = s.off ? 0.22 : 1;
+    m.userData.size = disc;
     grp.add(m);
     grp.userData.meshes.push(m);
   });
   grp.userData.lines = [];
-  if (FLAT_RING && cast.level === "verb") {
-    // slots 6 to 11: the flat ring, starting straight ahead and going round to the right
-    FLAT_SLOTS.forEach((name, i) => {
+  if (two) {
+    // slots 6 and up: the second ring
+    RING2_SLOTS.forEach(([deg, name]) => {
       const m = new THREE.Mesh(
         geo,
         basic(0xffffff, {
-          map: slotTexture("dot", name, FLAT_COLOR),
+          map: slotTexture("dot", name, RING2_COLOR),
           transparent: true,
           depthTest: false,
           depthWrite: false,
           opacity: 0,
         }),
       );
-      const a = (i * Math.PI) / 3;
-      m.userData.dir = new V3(Math.sin(a), 0, -Math.cos(a));
+      m.userData.dir = leanDir(deg, true);
       m.position.copy(m.userData.dir).multiplyScalar(SLOT_R);
       m.renderOrder = 1000;
       m.userData.base = 1;
+      m.userData.size = disc;
       grp.add(m);
       grp.userData.meshes.push(m);
     });
-    for (const flat of [false, true]) {
+    for (const toward of [false, true]) {
       const line = new THREE.Mesh(
         ringLineGeo,
-        basic(flat ? FLAT_COLOR : 0xffffff, {
+        basic(toward ? RING2_COLOR : 0xffffff, {
           transparent: true,
           opacity: 0,
           depthTest: false,
@@ -183,7 +183,7 @@ function buildRing() {
           side: THREE.DoubleSide,
         }),
       );
-      if (flat) line.rotation.x = Math.PI / 2;
+      line.rotation.y = toward ? -Math.PI / 4 : Math.PI / 4;
       line.renderOrder = 999;
       grp.add(line);
       grp.userData.lines.push(line);
@@ -221,13 +221,13 @@ function pathText() {
 }
 function pick(slot, hp) {
   if (cast.level === "verb" && slot >= 6) {
-    // a placeholder on the flat ring: name it and stay on the verb rings so another can be tried
+    // a placeholder on the second ring: name it and stay on the verb rings so another can be tried
     sndPick(slot - 6, 2);
     pulse(cast.hand, 0.45, 25);
-    burst(hp, FLAT_COLOR, 16, 1.2, 0.4);
+    burst(hp, RING2_COLOR, 16, 1.2, 0.4);
     cast.anchor.copy(hp);
     cast.lock = 0.3;
-    showMsg("Flat ring · " + FLAT_SLOTS[slot - 6], FLAT_COLOR, "No spell here yet");
+    showMsg("Second ring · " + RING2_SLOTS[slot - 6][1], RING2_COLOR, "No spell here yet");
     labelT = 99;
     return;
   }
@@ -264,19 +264,18 @@ function updateCast(dt) {
   }
   const r = cast.ring;
   r.position.copy(cast.anchor);
-  const camQ = camera.getWorldQuaternion(tq);
-  if (FLAT_RING) {
-    levelFrame(camQ, r.quaternion);
-    slotQ.copy(r.quaternion).invert().multiply(camQ);
-    for (const o of r.children) if (!r.userData.lines.includes(o)) o.quaternion.copy(slotQ);
-  } else r.quaternion.copy(camQ);
-  const local = hp.clone().sub(cast.anchor).applyQuaternion(r.quaternion.clone().invert());
+  r.quaternion.copy(camera.getWorldQuaternion(tq));
+  const local = hp
+    .clone()
+    .sub(cast.anchor)
+    .applyQuaternion(r.quaternion.clone().invert())
+    .divideScalar(r.scale.x);
   let d = Math.hypot(local.x, local.y);
   let a = Math.atan2(local.x, local.y);
   if (a < 0) a += Math.PI * 2;
   let slot = Math.round(a / (Math.PI / 3)) % 6;
-  if (FLAT_RING && cast.level === "verb") {
-    // with two rings the hand's depth counts too: take whichever of the twelve slots it is heading for
+  if (TWO_RINGS && cast.level === "verb") {
+    // with two crossed rings the hand's depth counts too: take whichever slot it is heading for
     d = local.length();
     slot = nearestSlot(local);
   }
@@ -284,7 +283,7 @@ function updateCast(dt) {
   r.userData.meshes.forEach((m, i) => {
     if (!m) return;
     m.material.opacity = m.userData.base * vis;
-    m.scale.setScalar(i === slot && d > 0.025 ? 1.28 : 1);
+    m.scale.setScalar((i === slot && d > 0.025 ? 1.28 : 1) * m.userData.size);
   });
   r.userData.guide.material.opacity = 0.25 * vis;
   for (const l of r.userData.lines) l.material.opacity = 0.3 * vis;
