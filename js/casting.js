@@ -71,10 +71,11 @@ function knownMods() {
 // (x right, y up, z toward the face). Both rings are upright; ring 1's right side swings away from the face,
 // ring 2's swings toward it.
 const ringLineGeo = new THREE.RingGeometry(SLOT_R - 0.0012, SLOT_R + 0.0012, 64);
+// The rings are squat: wider than they are tall. This returns a slot's place on a ring of radius 1.
 function leanDir(deg, toward) {
   const a = THREE.MathUtils.degToRad(deg),
-    side = Math.sin(a) * LEAN;
-  return new V3(side, Math.cos(a), toward ? side : -side);
+    side = Math.sin(a) * LEAN * RING2_WIDE;
+  return new V3(side, Math.cos(a) * RING2_TALL, toward ? side : -side);
 }
 function nearestSlot(local) {
   let best = -1,
@@ -144,6 +145,7 @@ function buildRing() {
     const a = (i * Math.PI) / 3;
     m.userData.dir = two ? leanDir(i * 60, false) : new V3(Math.sin(a), Math.cos(a), 0);
     m.position.copy(m.userData.dir).multiplyScalar(SLOT_R);
+    m.userData.dir.normalize();
     m.renderOrder = 1000;
     m.userData.base = s.off ? 0.22 : 1;
     m.userData.size = disc;
@@ -166,6 +168,7 @@ function buildRing() {
       );
       m.userData.dir = leanDir(deg, true);
       m.position.copy(m.userData.dir).multiplyScalar(SLOT_R);
+      m.userData.dir.normalize();
       m.renderOrder = 1000;
       m.userData.base = 1;
       m.userData.size = disc;
@@ -184,6 +187,7 @@ function buildRing() {
         }),
       );
       line.rotation.y = toward ? -Math.PI / 4 : Math.PI / 4;
+      line.scale.set(RING2_WIDE, RING2_TALL, 1);
       line.renderOrder = 999;
       grp.add(line);
       grp.userData.lines.push(line);
