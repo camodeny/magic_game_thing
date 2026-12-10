@@ -39,6 +39,11 @@ const PROP_SPOTS = {
   ],
 };
 let alwaysRings = false;
+// Two-ring test, on with ?rings=2 in the address: a second verb ring lies flat through the first, so pushing
+// the hand away or pulling it toward you picks from six more slots. They are placeholders with no spells yet.
+const FLAT_RING = new URLSearchParams(location.search).get("rings") === "2";
+const FLAT_SLOTS = ["Away", "Right far", "Right near", "Toward", "Left near", "Left far"];
+const FLAT_COLOR = "#b9a4ff";
 const tv1 = new V3(),
   tv2 = new V3(),
   tq = new THREE.Quaternion();
