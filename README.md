@@ -6,7 +6,7 @@ Hold the trigger and drag your hand into a rune to pick a verb (Force, Bind, Sha
 
 Play it at https://camodeny.github.io/magic_game_thing/ in the Quest browser and press **Enter VR**. It also runs on desktop with a mouse.
 
-Add `?rings=2` to the address to try the two-ring test: a second, flat verb ring whose six placeholder slots are picked by pushing the hand away or pulling it toward you (VR only).
+Tick **Two-ring test** on the launch panel (or add `?rings=2` to the address) to try the two-ring test: a second, flat verb ring whose six placeholder slots are picked by pushing the hand away or pulling it toward you (VR only).
 
 ## Code layout
 
