@@ -6,6 +6,8 @@ Hold the trigger and drag your hand into a rune to pick a verb (Force, Bind, Sha
 
 Play it at https://camodeny.github.io/magic_game_thing/ in the Quest browser and press **Enter VR**. It also runs on desktop with a mouse.
 
+Add `?rings=2` to the address to try the two-ring test: a second, flat verb ring whose six placeholder slots are picked by pushing the hand away or pulling it toward you (VR only).
+
 ## Code layout
 
 There is no build step. `index.html` loads three.js r128 from a CDN, imports and initialises the [Rapier](https://rapier.rs) physics engine (`@dimforge/rapier3d-compat`, WebAssembly) from jsDelivr, then adds the game scripts in `js/` in order. They are plain (non-module) scripts sharing one global scope, so code that runs while a file loads can only use what earlier files declare.
