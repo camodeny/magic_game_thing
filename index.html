@@ -17,6 +17,7 @@
         <div class="row">
           <button id="vr" class="primary" disabled>Checking VR…</button>
           <button id="reset">Reset yard</button>
+          <label><input type="checkbox" id="tworings" /> Two-ring test</label>
         </div>
         <p id="vrnote" class="note" hidden>
           VR isn't available in this browser. Open this page in the Quest browser to play in VR.
@@ -80,9 +81,8 @@
         "main",
       ];
       try {
-        const { default: RAPIER } = await import(
-          "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
-        );
+        const { default: RAPIER } =
+          await import("https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs");
         await RAPIER.init();
         window.RAPIER = RAPIER;
       } catch (e) {

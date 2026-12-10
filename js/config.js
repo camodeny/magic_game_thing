@@ -39,9 +39,13 @@ const PROP_SPOTS = {
   ],
 };
 let alwaysRings = false;
-// Two-ring test, on with ?rings=2 in the address: a second verb ring lies flat through the first, so pushing
-// the hand away or pulling it toward you picks from six more slots. They are placeholders with no spells yet.
-const FLAT_RING = new URLSearchParams(location.search).get("rings") === "2";
+// Two-ring test, switched on from the launch panel (or ?rings=2 in the address) and remembered between visits:
+// a second verb ring lies flat through the first, so pushing the hand away or pulling it toward you picks from
+// six more slots. They are placeholders with no spells yet.
+let FLAT_RING = new URLSearchParams(location.search).get("rings") === "2";
+try {
+  FLAT_RING = FLAT_RING || localStorage.getItem("runerings.tworings") === "1";
+} catch (e) {}
 const FLAT_SLOTS = ["Away", "Right far", "Right near", "Toward", "Left near", "Left far"];
 const FLAT_COLOR = "#b9a4ff";
 const tv1 = new V3(),
