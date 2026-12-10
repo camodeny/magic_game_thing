@@ -36,13 +36,13 @@ $("sound").addEventListener("change", (e) => {
 $("always").addEventListener("change", (e) => {
   alwaysRings = e.target.checked;
 });
-$("tworings").checked = FLAT_RING;
+$("tworings").checked = TWO_RINGS;
 $("tworings").addEventListener("change", (e) => {
-  FLAT_RING = e.target.checked;
+  TWO_RINGS = e.target.checked;
   try {
-    localStorage.setItem("runerings.tworings", FLAT_RING ? "1" : "0");
+    localStorage.setItem("runerings.tworings", TWO_RINGS ? "1" : "0");
   } catch (e) {}
-  showMsg(FLAT_RING ? "Two-ring test on" : "Two-ring test off", FLAT_COLOR);
+  showMsg(TWO_RINGS ? "Two-ring test on" : "Two-ring test off", RING2_COLOR);
 });
 $("forget").addEventListener("click", () => {
   discovered.clear();
