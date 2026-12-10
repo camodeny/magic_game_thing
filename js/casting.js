@@ -58,8 +58,9 @@ function showMsg(a, color, b = "") {
 function handPos(out) {
   return cast.hand === "mouse" ? mouseHand(out) : cast.hand.getWorldPosition(out);
 }
+// A combo takes the colour of its first verb in spell-table order, so it looks the same whatever order you pick in.
 function curColor() {
-  return cast.verbs.length ? VC[cast.verbs[cast.verbs.length - 1]] : "#ffffff";
+  return cast.verbs.length ? VC[comboKey(cast.verbs).split("+")[0]] : "#ffffff";
 }
 function knownMods() {
   const k = comboKey(cast.verbs),
@@ -81,7 +82,7 @@ function buildRing() {
       col = curColor();
     if (sp) sp.mods.forEach((m, i) => (slots[MOD_SLOTS[i]] = { glyph: "dot", label: m.name, color: col }));
     else MOD_SLOTS.forEach((s) => (slots[s] = { glyph: "?", label: "", color: "#c9c4ff" }));
-    if (cast.verbs.length === 1) slots[3] = { glyph: "Return", label: "Chain", color: "#ffffff" };
+    if (cast.verbs.length < 3) slots[3] = { glyph: "Return", label: "Chain", color: "#ffffff" };
   }
   const grp = new THREE.Group();
   grp.userData.born = clockT;
