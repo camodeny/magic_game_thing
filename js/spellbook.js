@@ -182,7 +182,12 @@ function drawBook() {
   g.textAlign = "left";
   const known = ORDER.filter((k) => discovered.has(k)),
     unknown = ORDER.length - known.length,
-    rowH = Math.min(120, 950 / Math.max(1, known.length + (unknown ? 1 : 0)));
+    rowH = Math.min(120, 1035 / Math.max(1, known.length + (unknown ? 1 : 0))),
+    // Text and glyphs scale with the row so a full book doesn't overlap.
+    titlePx = Math.min(38, Math.round(rowH * 0.5)),
+    subPx = Math.min(27, Math.round(rowH * 0.36)),
+    glyphR = Math.min(24, rowH * 0.38),
+    glyphY = Math.min(29, rowH * 0.45);
   known.forEach((k, i) => {
     const y = 135 + i * rowH,
       sp = SPELLS[k],
@@ -195,22 +200,22 @@ function drawBook() {
     g.stroke();
     vs.forEach((v, j) => {
       const cx = 75 + j * 58,
-        cy = y + 29;
+        cy = y + glyphY;
       g.beginPath();
-      g.arc(cx, cy, 24, 0, Math.PI * 2);
+      g.arc(cx, cy, glyphR, 0, Math.PI * 2);
       g.fillStyle = "#1c1f33";
       g.fill();
-      drawGlyph(g, v, cx, cy, 31, VC[v]);
+      drawGlyph(g, v, cx, cy, glyphR * 1.3, VC[v]);
     });
     g.fillStyle = "#2b2010";
-    g.font = "700 38px system-ui,sans-serif";
-    g.fillText(sp.name, 250, y + 30);
-    g.font = "400 27px system-ui,sans-serif";
+    g.font = `700 ${titlePx}px system-ui,sans-serif`;
+    g.fillText(sp.name, 250, y + Math.min(30, rowH * 0.45));
+    g.font = `400 ${subPx}px system-ui,sans-serif`;
     g.fillStyle = "#6b5634";
     g.fillText(
       (vs.length > 1 ? vs.join(" + ") + " · " : "") + sp.mods.map((m) => m.name).join(", "),
       250,
-      y + 60,
+      y + Math.min(60, rowH * 0.85),
       W - 300,
     );
   });
