@@ -37,21 +37,14 @@ function frictionLevel(b) {
 function isBrittle(b) {
   return propLevel(b, "heat") === -1;
 }
-// Ground drag rate used by updateBodies: lower slides further.
-function groundDrag(b) {
-  const base = b.kind === "orb" ? 0.6 : 5,
-    f = frictionLevel(b);
-  return f < 0 ? base * 0.04 : f > 0 ? 30 : base;
-}
-// Slick objects slide down slopes.
-function propsOnGround(b, dt) {
-  if (frictionLevel(b) >= 0) return;
-  const p = b.mesh.position,
-    e = 0.25;
-  const gx = (groundAt(p.x + e, p.z, p.y) - groundAt(p.x - e, p.z, p.y)) / (2 * e);
-  const gz = (groundAt(p.x, p.z + e, p.y) - groundAt(p.x, p.z - e, p.y)) / (2 * e);
-  b.vel.x -= gx * 9.8 * dt;
-  b.vel.z -= gz * 9.8 * dt;
+// Collider friction and how it combines with what it touches, read by updateBodies:
+// slick objects take the lower of the two (so they also slide down slopes), sticky ones the higher.
+function frictionCoef(b) {
+  const f = frictionLevel(b),
+    R = RAPIER.CoefficientCombineRule;
+  if (f < 0) return [0.02, R.Min];
+  if (f > 0) return [1.5, R.Max];
+  return [b.kind === "orb" ? 0.3 : 0.7, R.Average];
 }
 // Sticky objects that hit a wall stay stuck to it until shoved.
 function propsHitWall(b) {
@@ -267,12 +260,14 @@ function updateProps(dt) {
         if (d > 9 || d < 1e-3) continue;
         const touching = d < a.r + o.r + 0.08;
         if (touching) a.vel.multiplyScalar(Math.exp(-dt * 8));
-        // the lighter object does most of the moving
-        else
+        // the lighter object does most of the moving; drawnT lets it glide (bodies.js)
+        else {
+          a.drawnT = clockT;
           a.vel.addScaledVector(
             tv1.divideScalar(d),
             14 * (1 - d / 9) * dt * Math.min(1, massOf(o) / massOf(a)),
           );
+        }
       }
     } else {
       for (const o of bodies) {

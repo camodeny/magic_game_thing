@@ -61,7 +61,7 @@ const RUN_WAYS = [
   { key: "well", name: "Gravity", hint: "Force + Bind + Shape" },
 ];
 const runFound = new Set();
-function stoneBlock(x0, x1, z0, z1, h) {
+function runWall(x0, x1, z0, z1, h) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, h, z1 - z0), stoneMat);
   m.position.set((x0 + x1) / 2, h / 2, (z0 + z1) / 2);
   scene.add(shade(m));
@@ -73,10 +73,10 @@ function stoneBlock(x0, x1, z0, z1, h) {
 {
   const { x0, x1, bayX, half, wall } = RUN;
   for (const s of [-1, 1]) {
-    stoneBlock(x0, x1, s > 0 ? half : -half - wall, s > 0 ? half + wall : -half, 0.3);
-    stoneBlock(x1, bayX, s > 0 ? half : -half - wall, s > 0 ? half + wall : -half, 0.6);
+    runWall(x0, x1, s > 0 ? half : -half - wall, s > 0 ? half + wall : -half, 0.3);
+    runWall(x1, bayX, s > 0 ? half : -half - wall, s > 0 ? half + wall : -half, 0.6);
   }
-  stoneBlock(bayX, bayX + wall, -half - wall, half + wall, 0.6);
+  runWall(bayX, bayX + wall, -half - wall, half + wall, 0.6);
 }
 // The bay floor: a rune slab that lights when the lodestone is seated.
 const bayRune = new THREE.Mesh(

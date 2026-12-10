@@ -117,17 +117,14 @@ function bolt(from, vel, color, onHit, size = 0.09, grav = 0) {
   addFx((dt) => {
     life -= dt;
     vel.y -= grav * dt;
-    m.position.addScaledVector(vel, dt);
+    const step = vel.length() * dt,
+      hit = bodyAlong(m.position, tv1.copy(vel).normalize(), step + size);
+    if (hit) m.position.addScaledVector(tv1, Math.max(0, hit.t - size));
+    else m.position.addScaledVector(vel, dt);
     backward.copy(vel).normalize().negate();
     streak.position.copy(backward).multiplyScalar(size * 8.5);
     streak.quaternion.setFromUnitVectors(UP, backward);
     burst(m.position, color, 1, 0.3, 0.35, 0, 0.2);
-    let hit = null;
-    for (const b of bodies)
-      if (!b.dead && b.mesh.position.distanceTo(m.position) < b.r + size + 0.05) {
-        hit = b;
-        break;
-      }
     const gy = groundAt(m.position.x, m.position.z, m.position.y + 0.2);
     if (hit || m.position.y <= gy || life <= 0) {
       scene.remove(m);
@@ -139,7 +136,7 @@ function bolt(from, vel, color, onHit, size = 0.09, grav = 0) {
       if (life > 0) {
         sndHit(m.position);
         glow(m.position, color, 0.9, 0.25);
-        onHit(m.position.clone(), hit, vel.clone());
+        onHit(m.position.clone(), hit && hit.body, vel.clone());
       }
       return false;
     }
@@ -276,7 +273,6 @@ const SPELLS = {
           const gp = groundPoint(c),
             d = flatDir(c);
           const yaw = Math.round(Math.atan2(d.x, d.z) / (Math.PI / 2)) * (Math.PI / 2);
-          area(gp, 1.3, (b) => (b.vel.y += 5));
           stoneBlock(2.6, 1.9, 0.45, gp, yaw);
         },
       },
@@ -290,13 +286,7 @@ const SPELLS = {
             burst(bpos(c), VC.Shape, 30, 2);
             return un ? "Shape undone" : "Stretched";
           }
-          const gp = groundPoint(c);
-          for (const b of bodies)
-            if (!b.dead) {
-              const p = b.mesh.position;
-              if (Math.hypot(p.x - gp.x, p.z - gp.z) < 0.8 && p.y < gp.y + 3) b.vel.y = 10;
-            }
-          stoneBlock(0.9, 2.6, 0.9, gp);
+          stoneBlock(0.9, 2.6, 0.9, groundPoint(c));
         },
       },
       {
@@ -392,7 +382,7 @@ const SPELLS = {
             t += dt;
             const k = Math.min(1, t / 0.3);
             m.scale.setScalar(Math.max(0.01, k));
-            s.box.setFromObject(m);
+            syncSolid(s);
             return k < 1;
           });
           burst(m.position, VC.Create, 30, 2);
