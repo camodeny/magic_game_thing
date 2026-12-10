@@ -57,6 +57,8 @@ const RING2_SLOTS = [
 ];
 const RING2_SCALE = 1.4,
   RING2_DISC = 0.75,
+  RING2_WIDE = 1.12, // the two rings are squat: wider than a circle and not as tall
+  RING2_TALL = 0.82,
   LEAN = Math.SQRT1_2;
 const RING2_COLOR = "#b9a4ff";
 const tv1 = new V3(),
