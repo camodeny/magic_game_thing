@@ -133,6 +133,7 @@ renderer.setAnimationLoop(() => {
   updatePuzzles(dt);
   runEffects(dt);
   updateParticles(dt);
+  tide.update(dt);
   updateScenery(dt);
   updateAudio(dt);
   if (tethered && !tethered.dead) {

@@ -318,6 +318,8 @@ function makeCtx(src) {
     if (h.face) c.normal = h.face.normal.clone().transformDirection(h.object.matrixWorld);
     break;
   }
+  // Record the miss before assigning the fallback point used by spell effects.
+  c.openSky = !c.point && src.dir.y > 0.1;
   if (!c.point) {
     c.point = src.pos.clone().addScaledVector(src.dir, 14);
     if (src.dir.y < -0.01) {
@@ -350,10 +352,12 @@ function endCast() {
     return;
   }
   const mod = sp.mods[(cast.modIdx ?? 0) % sp.mods.length];
+  const skyReveal = k === "Reveal" && c.openSky && !raycaster.intersectObjects(skyBlockers).length;
   const note = mod.fn(c) || "";
   if (cast.verbs.length === 1) playVerbVisual(cast.verbs[cast.verbs.length - 1], c);
   sndCast(cast.verbs, c.point);
   wakeGarden(c.point);
+  if (skyReveal) tide.begin(c.dir);
   flash(c.point, curColor());
   glow(c.point, curColor(), 1.6);
   glow(hp, curColor(), 0.5, 0.25);
@@ -369,6 +373,6 @@ function endCast() {
   showMsg(
     sp.name + " · " + mod.name,
     curColor(),
-    isNew ? "New spell discovered!" + (note ? " " + note : "") : note,
+    skyReveal ? "The Moon Tide" : isNew ? "New spell discovered!" + (note ? " " + note : "") : note,
   );
 }
