@@ -16,8 +16,14 @@
       void main() {
         vec3 direction = normalize(skyRay);
         float alignment = dot(direction, sunDirection);
-        float disc = smoothstep(0.99955, 0.99968, alignment);
-        gl_FragColor = vec4(mix(daylightSky(direction), vec3(1.0, 0.91, 0.70), disc), 1.0);
+        float radius = sqrt(max(0., 2. - 2. * alignment));
+        float aa = max(fwidth(radius), .0001);
+        float disc = 1. - smoothstep(.061 - aa, .061 + aa, radius);
+        float orbit = min(abs(radius - .094), abs(radius - .105));
+        vec3 sky = daylightSky(direction);
+        sky += vec3(.49,.24,.09) * exp(-radius * 14.);
+        sky += vec3(.55,.41,.24) * (1. - smoothstep(.0004,.0004 + aa,orbit));
+        gl_FragColor = vec4(mix(sky, vec3(1.,.96,.78), disc), 1.);
         #include <tonemapping_fragment>
         #include <encodings_fragment>
       }`,
@@ -25,6 +31,35 @@
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 48, 24), material);
   sky.renderOrder = -1;
   scene.add(sky);
+}
+// A single points draw for the stars, above the mountain line.
+{
+  const stars = [],
+    direction = new V3();
+  for (let i = 0; i < 2200; i++) {
+    const azimuth = rand(0, 2 * Math.PI),
+      y = rand(0.23, 1),
+      r = Math.sqrt(1 - y * y);
+    direction.set(r * Math.cos(azimuth), y, r * Math.sin(azimuth));
+    if (direction.dot(daylightUniforms.sunDirection.value) > 0.992) continue;
+    stars.push(520 * direction.x, 520 * y, 520 * direction.z);
+  }
+  const skyPoints = new THREE.BufferGeometry();
+  skyPoints.setAttribute("position", new THREE.Float32BufferAttribute(stars, 3));
+  scene.add(
+    new THREE.Points(
+      skyPoints,
+      new THREE.PointsMaterial({
+        size: 2.8,
+        map: dotTex,
+        fog: false,
+        transparent: true,
+        opacity: 0.8,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    ),
+  );
 }
 const cloudRig = new THREE.Group();
 scene.add(cloudRig);
@@ -52,8 +87,8 @@ scene.add(cloudRig);
     mat = new THREE.MeshBasicMaterial({
       map: tex,
       transparent: true,
-      color: 0xffe6d7,
-      opacity: 0.72,
+      color: 0xffb9be,
+      opacity: 0.4,
       depthWrite: false,
       fog: false,
       side: THREE.DoubleSide,

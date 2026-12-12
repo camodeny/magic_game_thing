@@ -77,6 +77,33 @@ function leanDir(deg, toward) {
     side = Math.sin(a) * LEAN * RING2_WIDE;
   return new V3(side, Math.cos(a) * RING2_TALL, toward ? side : -side);
 }
+// Bake the selection circle and compass marks into one shared texture.
+const compassMap = (() => {
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const g = c.getContext("2d");
+  g.translate(256, 256);
+  g.strokeStyle = "#ffe1a5";
+  g.shadowColor = "#301837";
+  g.shadowBlur = 5;
+  for (const radius of [191, 208]) {
+    g.lineWidth = radius === 208 ? 4 : 2;
+    g.beginPath();
+    g.arc(0, 0, radius, 0, Math.PI * 2);
+    g.stroke();
+  }
+  for (let i = 0; i < 72; i++) {
+    g.lineWidth = i % 6 === 0 ? 5 : 2;
+    g.beginPath();
+    g.moveTo(0, i % 6 === 0 ? 181 : 196);
+    g.lineTo(0, i % 6 === 0 ? 237 : 205);
+    g.stroke();
+    g.rotate(Math.PI / 36);
+  }
+  return new THREE.CanvasTexture(c);
+})();
+const compassSize = (SELECT_R * 512) / 208;
+const compassGeometry = new THREE.PlaneGeometry(compassSize, compassSize);
 function nearestSlot(local) {
   let best = -1,
     bd = -2;
@@ -111,14 +138,14 @@ function buildRing() {
   grp.userData.born = clockT;
   grp.userData.meshes = [];
   const center = new THREE.Mesh(
-    new THREE.RingGeometry(0.01, 0.016, 24),
+    new THREE.RingGeometry(0.009, 0.011, 24),
     basic(curColor(), { transparent: true, depthTest: false, depthWrite: false }),
   );
   center.renderOrder = 999;
   grp.add(center);
   const guide = new THREE.Mesh(
-    new THREE.RingGeometry(SELECT_R - 0.0015, SELECT_R + 0.0015, 48),
-    basic(0xffffff, { transparent: true, opacity: 0, depthTest: false, depthWrite: false }),
+    compassGeometry,
+    basic(0xffffff, { map: compassMap, transparent: true, opacity: 0, depthTest: false, depthWrite: false }),
   );
   guide.renderOrder = 999;
   grp.add(guide);
@@ -178,7 +205,7 @@ function buildRing() {
     for (const toward of [false, true]) {
       const line = new THREE.Mesh(
         ringLineGeo,
-        basic(toward ? RING2_COLOR : 0xffffff, {
+        basic(toward ? RING2_COLOR : 0xffdc9a, {
           transparent: true,
           opacity: 0,
           depthTest: false,
@@ -289,8 +316,8 @@ function updateCast(dt) {
     m.material.opacity = m.userData.base * vis;
     m.scale.setScalar((i === slot && d > 0.025 ? 1.28 : 1) * m.userData.size);
   });
-  r.userData.guide.material.opacity = 0.25 * vis;
-  for (const l of r.userData.lines) l.material.opacity = 0.3 * vis;
+  r.userData.guide.material.opacity = 0.92 * vis;
+  for (const l of r.userData.lines) l.material.opacity = 0.8 * vis;
   if (d > SELECT_R && cast.lock <= 0 && cast.level !== "done") pick(slot, hp);
   if (hp.distanceTo(cast.lastEmit) > 0.012) {
     burst(hp, curColor(), 2, 0.08, 0.7, 0, 0.15);

@@ -236,7 +236,7 @@ function updateStreaks(dt) {
     dm.updateMatrix();
     trunks.setMatrixAt(i, dm.matrix);
     trunks.setColorAt(i, ct.setHSL(0.07 + rand(-0.015, 0.015), rand(0.38, 0.5), rand(0.24, 0.32)));
-    const hue = rand(0.23, 0.3),
+    const hue = rand(0.39, 0.49),
       lt = rand(0.26, 0.37),
       ry = rand(0, 6);
     for (const [dx, dy, dz, k] of PUFF) {
@@ -372,9 +372,9 @@ function updateStreaks(dt) {
     grass.setColorAt(
       i,
       col.setHSL(
-        0.225 + patch * 0.04 + rand(-0.01, 0.01),
+        0.35 + patch * 0.1 + rand(-0.01, 0.01),
         rand(0.4, 0.53),
-        0.34 + patch * 0.13 + rand(-0.025, 0.025),
+        0.26 + patch * 0.13 + rand(-0.025, 0.025),
       ),
     );
   }

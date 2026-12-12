@@ -102,9 +102,9 @@ const terrainColor = (() => {
       dz = terrainH(x, z + e) - terrainH(x, z - e),
       slope = 1 - (2 * e) / Math.hypot(dx, 2 * e, dz),
       n = fbm(x * 0.025, z * 0.025, 3);
-    grass.setHSL(0.25 + n * 0.035, 0.36 + n * 0.08, 0.34 + n * 0.13);
+    grass.setHSL(0.4 + n * 0.05, 0.36 + n * 0.08, 0.34 + n * 0.13);
     const strata = Math.sin(h * 0.58 + n * 4.0) * 0.5 + 0.5;
-    rock.setHSL(0.08 + n * 0.07, 0.12, 0.32 + n * 0.16 + strata * 0.09);
+    rock.setHSL(0.65 + n * 0.07, 0.26, 0.32 + n * 0.16 + strata * 0.09);
     out
       .copy(grass)
       .lerp(rock, Math.max(sstep(0.2, 0.34, slope), sstep(110, 170, h) * sstep(0.1, 0.2, slope)));

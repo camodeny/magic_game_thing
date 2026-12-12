@@ -4,7 +4,7 @@ Rune Rings: a WebXR prototype of a radial "verb" magic system for VR.
 
 Hold the trigger and drag your hand into a rune to pick a verb (Force, Bind, Shape, Reveal, Create, Break), drag again to pick its form, or drag down into **Chain** to add another verb (up to three). Release to cast; your other hand aims. Combos are hidden: some fizzle, and blank stone slabs in the yard show recipes when hit with Reveal.
 
-Play it at https://camodeny.github.io/magic_game_thing/ in the Quest browser and press **Enter VR**. It also runs on desktop with a mouse.
+Play it at https://camodeny.github.io/magic_game_thing/ in the Quest browser and press **Enter VR**. On desktop, select **Enter yard** to play with a mouse. Use **Menu** or **Esc** to return to the launch screen. **Controls & settings** includes the casting guide, sound, ring visibility, and yard reset.
 
 Tick **Two-ring test** on the launch panel (or add `?rings=2` to the address) to try the two-ring test: two upright verb rings cross like an X seen from above, sharing the top and bottom slots, and the second ring's four own slots are placeholders (VR only).
 
