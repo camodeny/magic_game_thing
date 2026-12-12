@@ -1,4 +1,4 @@
-// Sky dome, sun disc and drifting cloud banks.
+// A high blue dome with a warm band of haze at the horizon.
 {
   const material = new THREE.ShaderMaterial({
     uniforms: daylightUniforms,
@@ -15,15 +15,9 @@
       ${daylightGLSL}
       void main() {
         vec3 direction = normalize(skyRay);
-        float alignment = dot(direction, sunDirection);
-        float radius = sqrt(max(0., 2. - 2. * alignment));
-        float aa = max(fwidth(radius), .0001);
-        float disc = 1. - smoothstep(.061 - aa, .061 + aa, radius);
-        float orbit = min(abs(radius - .094), abs(radius - .105));
-        vec3 sky = daylightSky(direction);
-        sky += vec3(.49,.24,.09) * exp(-radius * 14.);
-        sky += vec3(.55,.41,.24) * (1. - smoothstep(.0004,.0004 + aa,orbit));
-        gl_FragColor = vec4(mix(sky, vec3(1.,.96,.78), disc), 1.);
+        float r = distance(direction,sunDirection);
+        vec3 sky = daylightSky(direction) + vec3(1.,.83,.5) * exp(-r * 13.);
+        gl_FragColor = vec4(mix(sky,vec3(1.,1.,.96),1.-smoothstep(.034,.037,r)),1.);
         #include <tonemapping_fragment>
         #include <encodings_fragment>
       }`,
@@ -32,75 +26,70 @@
   sky.renderOrder = -1;
   scene.add(sky);
 }
-// A single points draw for the stars, above the mountain line.
-{
-  const stars = [],
-    direction = new V3();
-  for (let i = 0; i < 2200; i++) {
-    const azimuth = rand(0, 2 * Math.PI),
-      y = rand(0.23, 1),
-      r = Math.sqrt(1 - y * y);
-    direction.set(r * Math.cos(azimuth), y, r * Math.sin(azimuth));
-    if (direction.dot(daylightUniforms.sunDirection.value) > 0.992) continue;
-    stars.push(520 * direction.x, 520 * y, 520 * direction.z);
+// Paint clouds once in overlapping strokes. Larger lobes cast cool shadows on
+// the flat base, with a broken sunlit edge along each crest.
+function cloudTexture(seed) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 512;
+  const g = canvas.getContext("2d");
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  function stroke(x, y, w, h, color) {
+    g.fillStyle = color;
+    g.beginPath();
+    g.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
+    g.fill();
   }
-  const skyPoints = new THREE.BufferGeometry();
-  skyPoints.setAttribute("position", new THREE.Float32BufferAttribute(stars, 3));
-  scene.add(
-    new THREE.Points(
-      skyPoints,
-      new THREE.PointsMaterial({
-        size: 2.8,
-        map: dotTex,
-        fog: false,
-        transparent: true,
-        opacity: 0.8,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    ),
-  );
+  const puffs = [];
+  for (let i = 0; i < 50; i++) {
+    const x = 90 + random() * 844,
+      strength = Math.sin(((x - 70) / 880) * Math.PI);
+    const r = (20 + random() * 85) * strength + 12;
+    const y = 393 - (0.3 + random() * 0.7) * strength * (155 + 80 * Math.cos(x * 0.013 + (seed % 3)));
+    puffs.push([x, Math.min(392 - r * 0.25, y), r]);
+    stroke(x, 385, r * 1.55, 30, "#afd7df");
+  }
+  puffs.sort((a, b) => a[1] - b[1]);
+  for (const [x, y, r] of puffs) {
+    stroke(x, (y + 384) / 2, r, Math.max(12, (395 - y) / 2), "#b1d6e3");
+    for (let k = 0; k < 32; k++) {
+      const a = random() * 6.28,
+        d = random() * 0.84;
+      const u = x + r * Math.cos(a) * d,
+        v = y + r * Math.sin(a) * d * 0.76;
+      const size = r * (0.13 + random() * 0.38);
+      stroke(u, v, size * 1.3, size, "#fffef1");
+      stroke(u - size * 0.18, v + size * 0.38, size * 1.24, size * 0.88, v > 310 ? "#cee6e9" : "#ebf6ef");
+    }
+    stroke(x, y + r * 0.32, r * 0.93, r * 0.72, y > 312 ? "#c1dfea" : "#e0f0f1");
+  }
+  for (let i = 0; i < 100; i++) {
+    const x = 60 + random() * 904;
+    stroke(x, 375 + random() * 58, random() * Math.min(x, 1024 - x, 165), random() * 9, "#bddfea");
+  }
+  for (let i = 0; i < 70; i++)
+    stroke(85 + random() * 854, 415 + random() * 69, random() * 81, random() * 3, "#fffef3aa");
+  return new THREE.CanvasTexture(canvas);
 }
 const cloudRig = new THREE.Group();
 scene.add(cloudRig);
 {
-  // Soft layered cloud banks painted into a shared translucent texture.
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 256;
-  const ctx = canvas.getContext("2d");
-  for (let i = 0; i < 180; i++) {
-    const x = 256 + (Math.random() - 0.5) * 390,
-      y = 135 + (Math.random() - 0.5) * 70;
-    const taper = Math.max(0, 1 - Math.abs(x - 256) / 220),
-      radius = rand(15, 45) * taper;
-    if (radius < 1) continue;
-    const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
-    grad.addColorStop(0, "rgba(255,255,255,0.09)");
-    grad.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.ellipse(x, y, radius * 1.7, radius * 0.65, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  const tex = new THREE.CanvasTexture(canvas),
-    mat = new THREE.MeshBasicMaterial({
-      map: tex,
+  const maps = [173, 893, 951, 674].map(cloudTexture);
+  const geo = new THREE.PlaneGeometry(1, 1);
+  for (let i = 0; i < 22; i++) {
+    const a = i * 2.39996,
+      r = 405 + (i % 3) * 18;
+    const mat = basic(0xffffff, {
+      map: maps[i % 4],
       transparent: true,
-      color: 0xffb9be,
-      opacity: 0.4,
+      opacity: i % 3 === 0 ? 0.94 : 0.78,
       depthWrite: false,
       fog: false,
-      side: THREE.DoubleSide,
-    }),
-    geo = new THREE.PlaneGeometry(1, 1);
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * Math.PI * 2 + rand(-0.12, 0.12),
-      r = rand(300, 470),
-      cloud = new THREE.Mesh(geo, mat);
-    cloud.position.set(Math.cos(a) * r, rand(95, 180), Math.sin(a) * r);
-    cloud.rotation.y = -Math.PI / 2 - a;
-    cloud.scale.set(rand(120, 230), rand(55, 85), 1);
+    });
+    const cloud = new THREE.Mesh(geo, mat);
+    cloud.position.set(Math.sin(a) * r, 85 + ((i * 73) % 175), -Math.cos(a) * r);
+    cloud.lookAt(0, 0, 0);
+    cloud.scale.set(185 + ((i * 53) % 176), 58 + ((i * 79) % 127), 1);
     cloudRig.add(cloud);
   }
 }

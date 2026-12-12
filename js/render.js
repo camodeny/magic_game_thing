@@ -12,14 +12,14 @@ $("stage").appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 // Meshes that spell aiming and clicks can hit.
 const rayTargets = [];
-scene.fog = new THREE.Fog(daylight.fogColor, 24, 355);
+scene.fog = new THREE.Fog(daylight.fogColor, 12, 510);
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.03, 700);
 camera.position.set(0, 1.6, 0);
 const player = new THREE.Group();
 player.add(camera);
 scene.add(player);
-scene.add(new THREE.HemisphereLight(0x9daaff, 0x735588, 0.55));
-const sun = new THREE.DirectionalLight(daylight.sunColor, 0.85);
+scene.add(new THREE.HemisphereLight(0xb4e0ff, 0x88a783, 0.6));
+const sun = new THREE.DirectionalLight(daylight.sunColor, 0.7);
 sun.position.copy(daylight.sunOffset);
 scene.add(sun, sun.target);
 sun.castShadow = true;
@@ -113,9 +113,12 @@ const toon = (c, rim) => {
 const CEL_SNIP = `{vec3 nv=normalize(vViewPosition),nn=normalize(normal);
 float lum=dot(outgoingLight,vec3(.3,.59,.11)),base=max(dot(diffuseColor.rgb,vec3(.3,.59,.11)),.02);
 float lit=smoothstep(.6,.95,lum/base);
-outgoingLight=mix(outgoingLight*vec3(.76,.86,1.2),outgoingLight*vec3(1.05,1.0,.92),lit);
+outgoingLight=mix(outgoingLight*vec3(.66,.88,1.24),outgoingLight*vec3(1.04,1.0,.90),lit);
 float rim=pow(1.0-clamp(dot(nn,nv),0.,1.),3.0);
-outgoingLight+=uRim*rim*(.3+.7*lit)*vec3(1.,.95,.82);}
+outgoingLight+=uRim*rim*(.3+.7*lit)*vec3(1.,.95,.82);
+// Cool reflected skylight separates the foothills from the distant peaks.
+float haze = 1.0-exp(-max(0.,length(vViewPosition)-12.)*.0036);
+outgoingLight=mix(outgoingLight,vec3(.48,.77,.87),haze*.71);}
 gl_FragColor = vec4( outgoingLight, diffuseColor.a );`;
 function celShader(sh) {
   sh.uniforms.uRim = { value: this.userData.rim ?? 0.32 };

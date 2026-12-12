@@ -68,6 +68,14 @@ const MESAS = [
   [70, 150, 30, 22],
   [175, 40, 26, 34],
 ];
+const PEAKS = [
+  [-87, -325, 136, 148],
+  [73, -396, 118, 122],
+  [235, -286, 172, 142],
+  [-290, -180, 125, 158],
+  [-367, 98, 155, 148],
+  [126, 347, 146, 159],
+];
 function terrainH(x, z) {
   const r = Math.hypot(x, z);
   if (r < 19) return 0;
@@ -85,6 +93,15 @@ function terrainH(x, z) {
     const k = sstep(230, 410, r);
     h += (ridged(x * 0.0055 + 31, z * 0.0055 + 17, 5) - 0.38) * k * 155 + k * 23;
   }
+  // Broad alpine ridges with smaller eroded spurs, beyond the playable valley.
+  if (r > 160) {
+    let crest = 0;
+    for (const [px, pz, height, width] of PEAKS) {
+      const d = Math.hypot(x - px, z - pz);
+      crest = Math.max(crest, height * (1 - d / width));
+    }
+    h = Math.max(h * 0.72, (crest + (ridged(x * 0.012, z * 0.012, 4) - 0.36) * 67) * sstep(160, 245, r));
+  }
   return h;
 }
 // The terrain is a square grid centred on the yard; surfaceHeight() samples the same grid.
@@ -95,19 +112,22 @@ const SAND = new THREE.Color(0xb8a77c);
 // Grass on gentle ground, rock on steep or high slopes, sand at the lake's edge.
 const terrainColor = (() => {
   const grass = new THREE.Color(),
-    rock = new THREE.Color();
+    rock = new THREE.Color(),
+    snow = new THREE.Color(0xfff9e9);
   return (x, z, h, out) => {
     const e = 1.5,
       dx = terrainH(x + e, z) - terrainH(x - e, z),
       dz = terrainH(x, z + e) - terrainH(x, z - e),
       slope = 1 - (2 * e) / Math.hypot(dx, 2 * e, dz),
       n = fbm(x * 0.025, z * 0.025, 3);
-    grass.setHSL(0.4 + n * 0.05, 0.36 + n * 0.08, 0.34 + n * 0.13);
+    grass.setHSL(0.22 + n * 0.11, 0.48 + n * 0.16, 0.34 + n * 0.09);
     const strata = Math.sin(h * 0.58 + n * 4.0) * 0.5 + 0.5;
-    rock.setHSL(0.65 + n * 0.07, 0.26, 0.32 + n * 0.16 + strata * 0.09);
+    rock.setHSL(0.55 + n * 0.066, 0.29, 0.32 + n * 0.16 + strata * 0.09);
     out
       .copy(grass)
       .lerp(rock, Math.max(sstep(0.2, 0.34, slope), sstep(110, 170, h) * sstep(0.1, 0.2, slope)));
+    out.lerp(rock, sstep(14, 55, h));
+    if (h > 65) out.lerp(snow, sstep(80, 92, h + 26 * n - 46 * slope));
     if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r * 1.15 && h < LAKE.y + 0.6) out.lerp(SAND, 0.7);
     return out;
   };

@@ -3,20 +3,20 @@
 const WIND = new V3(0.87, 0, 0.49);
 function bladeGeo() {
   const H = 0.55,
-    W = 0.026,
+    W = 0.036,
     pos = [],
     col = [],
     nrm = [],
     idx = [],
-    rows = 4;
+    rows = LOWEND ? 3 : 4;
   for (let r = 0; r <= rows; r++) {
     const t = r / rows,
       w = W * Math.pow(1 - t, 0.75) * (r === rows ? 0 : 1),
       z = t * t * 0.08,
-      c = 0.72 + 0.28 * t;
+      c = 0.63 + 0.37 * t;
     if (r < rows) {
       pos.push(-w, t * H, z, w, t * H, z);
-      col.push(c, c, c, c, c, c);
+      col.push(c, c, c * 0.84, c, c, c * 0.84);
       nrm.push(0, 1, 0, 0, 1, 0);
     } else {
       pos.push(0, H, z);
@@ -37,7 +37,7 @@ function bladeGeo() {
   g.setIndex(idx);
   return g;
 }
-const grassMat = toon(0xffffff, 0.15);
+const grassMat = toon(0xffffff, 0.035);
 grassMat.vertexColors = true;
 grassMat.side = THREE.DoubleSide;
 const grassTime = { value: 0 };
@@ -60,7 +60,7 @@ mvPosition=instanceMatrix*mvPosition;
 float hh=position.y/0.55;vec2 wp=mvPosition.xz;
 float gust=sin(uTime*0.7-wp.x*0.11-wp.y*0.06)*0.5+0.5;
 float wv=sin(uTime*2.4-wp.x*0.8-wp.y*0.5)*0.35+gust*0.9;
-mvPosition.xz+=vec2(0.87,0.49)*wv*hh*hh*0.17;mvPosition.y-=wv*wv*hh*hh*0.04;
+mvPosition.xz+=vec2(0.87,0.49)*wv*hh*hh*0.27;mvPosition.y-=wv*wv*hh*hh*0.04;
 mvPosition=modelViewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`,
     );
 };
@@ -180,7 +180,14 @@ function updateStreaks(dt) {
   const okTree = (x, z) => {
     const r = Math.hypot(x, z),
       h = terrainH(x, z);
-    if (r < 17 || nearGatewayPath(x, z, 4) || nearLakeLandmark(x, z, 4) || h < LAKE.y + 0.6 || h > 40)
+    if (
+      (z < -14 && z > -48 && Math.abs(x) < 9) ||
+      r < 17 ||
+      nearGatewayPath(x, z, 4) ||
+      nearLakeLandmark(x, z, 4) ||
+      h < LAKE.y + 0.6 ||
+      h > 40
+    )
       return false;
     const e = 2;
     return (
@@ -188,7 +195,11 @@ function updateStreaks(dt) {
       3
     );
   };
-  const trees = [];
+  const trees = [
+    [-9, -22, 3.2],
+    [12, -26, 2.45],
+    [-11, -25, 2.2],
+  ];
   for (let g = 0; g < 30; g++) {
     const a = rand(0, Math.PI * 2),
       r = rand(28, 190),
@@ -211,7 +222,7 @@ function updateStreaks(dt) {
   }
   const trunkGeo = jumbleGeo(new THREE.CylinderGeometry(0.13, 0.24, 1, 7, 3), 0.22, 1.6, 11.3);
   const trunks = new THREE.InstancedMesh(trunkGeo, toon(0xffffff, 0.2), trees.length);
-  const crownGeo = jumbleGeo(new THREE.IcosahedronGeometry(1, 2), 0.34, 1.15, 3.7);
+  const crownGeo = jumbleGeo(new THREE.IcosahedronGeometry(1, LOWEND ? 1 : 2), 0.34, 1.15, 3.7);
   // organic cluster: tall tuft, wide shoulders, low drooping puffs; no longer a symmetric ball
   const PUFF = [
     [0, 0.08, 0, 1],
@@ -236,7 +247,7 @@ function updateStreaks(dt) {
     dm.updateMatrix();
     trunks.setMatrixAt(i, dm.matrix);
     trunks.setColorAt(i, ct.setHSL(0.07 + rand(-0.015, 0.015), rand(0.38, 0.5), rand(0.24, 0.32)));
-    const hue = rand(0.39, 0.49),
+    const hue = rand(0.21, 0.31),
       lt = rand(0.26, 0.37),
       ry = rand(0, 6);
     for (const [dx, dy, dz, k] of PUFF) {
@@ -245,9 +256,9 @@ function updateStreaks(dt) {
       dm.position.set(x + ox * s * 1.35, y + th + s * 0.85 + dy * s * 1.25, z + oz * s * 1.35);
       dm.rotation.set(rand(-0.4, 0.4), rand(0, 6.28), rand(-0.4, 0.4));
       dm.scale.set(
-        s * 1.35 * k * rand(0.95, 1.25),
-        s * 1.05 * k * rand(0.85, 1.05),
-        s * 1.35 * k * rand(0.9, 1.15),
+        s * 1.14 * k * rand(0.95, 1.14),
+        s * 0.98 * k * rand(0.85, 1.05),
+        s * 1.15 * k * rand(0.9, 1.08),
       );
       dm.updateMatrix();
       crowns.setMatrixAt(ci, dm.matrix);
@@ -265,6 +276,70 @@ function updateStreaks(dt) {
   shade(trunks);
   shade(crowns);
   scene.add(trunks, crowns);
+  // Paint ragged clusters of leaves around the solid crown. One instanced
+  // cutout pass keeps the negative space between branches at headset scale.
+  const leaves = document.createElement("canvas");
+  leaves.width = leaves.height = 256;
+  const ctx = leaves.getContext("2d");
+  for (let i = 0; i < 88; i++) {
+    const a = i * 2.4,
+      radius = rand(10, 104),
+      x = 128 + Math.cos(a) * radius,
+      y = 128 + Math.sin(a) * radius * 0.78;
+    const light = rand(0.66, 1);
+    for (let j = 0; j < 19; j++) {
+      const t = rand(-1, 1),
+        l = light * rand(0.82, 1);
+      ctx.fillStyle = "rgb(" + [l * 255, l * 255, l * 227].join(",") + ")";
+      ctx.beginPath();
+      ctx.ellipse(x + rand(-16, 16), y + rand(-12, 12), rand(3, 11), rand(2, 5), t, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  const leafMaterial = basic(0xffffff, {
+    map: new THREE.CanvasTexture(leaves),
+    alphaTest: 0.4,
+    side: THREE.DoubleSide,
+  });
+  const leafTrees = trees
+    .map(([x, z, s], i) => ({ x, z, s, i }))
+    .filter(({ x, z }) => x * x + z * z < 70 * 70);
+  const leafCount = LOWEND ? 54 : 92;
+  const leafMesh = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(),
+    leafMaterial,
+    leafCount * leafTrees.length,
+  );
+  const leafMid = new THREE.Color(0x60982f),
+    leafTop = new THREE.Color(0xd6df56);
+  let leafIndex = 0;
+  const branchMatrix = new THREE.Matrix4(),
+    offset = new V3();
+  for (const { x, z, s, i } of leafTrees) {
+    const base = terrainH(x, z) + 1.2 + s * 1.75;
+    for (let j = 0; j < leafCount; j++) {
+      // Sample the surface of the same ellipsoid that forms this branch.
+      crowns.getMatrixAt(i * PUFF.length + (j % PUFF.length), branchMatrix);
+      const a = j * 2.4,
+        y = rand(-0.91, 0.91),
+        r = Math.sqrt(1 - y * y);
+      offset.set(Math.cos(a) * r, y, Math.sin(a) * r).applyMatrix4(branchMatrix);
+      const dx = (offset.x - x) / s,
+        dz = (offset.z - z) / s,
+        h = (offset.y - base) / s;
+      dm.position.copy(offset);
+      dm.rotation.set(-h * 0.67, Math.atan2(dx, dz), rand(-0.65, 0.65), "YXZ");
+      const width = s * (0.76 + PUFF[j % PUFF.length][3] * 0.77);
+      dm.scale.set(width, width * 0.9, 1);
+      dm.updateMatrix();
+      leafMesh.setMatrixAt(leafIndex, dm.matrix);
+      const lift = THREE.MathUtils.clamp(0.45 + h * 0.44 + dx * 0.19 - dz * 0.1 + rand(-0.1, 0.1), 0, 1);
+      c.set(0x10483b).lerp(leafMid, Math.min(1, lift * 1.6));
+      c.lerp(leafTop, sstep(0.6, 1, lift));
+      leafMesh.setColorAt(leafIndex++, c);
+    }
+  }
+  scene.add(leafMesh);
   // Soft, instanced contact shade gives each grove a foothold in the meadow.
   const shadows = new THREE.InstancedMesh(groundShadowGeo, groundShadowMat, trees.length);
   trees.forEach(([x, z, size], i) => {
@@ -312,6 +387,7 @@ function updateStreaks(dt) {
       s = rand(0.5, 2.4),
       g = new THREE.Group();
     if (
+      nearSegment(Math.cos(a) * r, Math.sin(a) * r, 0, -14, 5, -38, 4 + s * 1.5) ||
       nearGatewayPath(Math.cos(a) * r, Math.sin(a) * r, s * 1.5) ||
       nearLakeLandmark(Math.cos(a) * r, Math.sin(a) * r, s * 1.5) ||
       Math.hypot(Math.cos(a) * r - LAKE.x, Math.sin(a) * r - LAKE.z) < LAKE.r * 1.15
@@ -372,58 +448,62 @@ function updateStreaks(dt) {
     grass.setColorAt(
       i,
       col.setHSL(
-        0.35 + patch * 0.1 + rand(-0.01, 0.01),
-        rand(0.4, 0.53),
-        0.26 + patch * 0.13 + rand(-0.025, 0.025),
+        0.187 + patch * 0.105 + rand(-0.01, 0.01),
+        rand(0.55, 0.72),
+        0.315 + patch * 0.09 + rand(-0.025, 0.025),
       ),
     );
   }
   grass.receiveShadow = true;
   grass.frustumCulled = false;
   scene.add(grass);
-  const petals = (() => {
-    const v = [];
-    for (let j = 0; j < 5; j++) {
-      const a = (j * Math.PI * 2) / 5,
-        b = ((j + 0.5) * Math.PI * 2) / 5,
-        c = ((j + 1) * Math.PI * 2) / 5;
-      v.push(
-        0,
-        0,
-        0,
-        Math.cos(a) * 0.035,
-        0,
-        Math.sin(a) * 0.035,
-        Math.cos(b) * 0.075,
-        0.012,
-        Math.sin(b) * 0.075,
-        0,
-        0,
-        0,
-        Math.cos(b) * 0.075,
-        0.012,
-        Math.sin(b) * 0.075,
-        Math.cos(c) * 0.035,
-        0,
-        Math.sin(c) * 0.035,
-      );
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
-    return g;
-  })();
-  const NF = LOWEND ? 3600 : 7200,
-    flowers = new THREE.InstancedMesh(petals, basic(0xffffff, { side: THREE.DoubleSide }), NF);
+  // Rounded petals and a dark amber centre baked onto a pair of triangles.
+  const daisy = document.createElement("canvas");
+  daisy.width = daisy.height = 96;
+  const paint = daisy.getContext("2d");
+  paint.translate(48, 48);
+  for (let i = 0; i < 7; i++) {
+    paint.rotate((Math.PI * 2) / 7);
+    paint.beginPath();
+    paint.fillStyle = i % 2 ? "#fffef9" : "#f3f1ef";
+    paint.ellipse(0, 24, 8.8, 20, 0.14, 0, Math.PI * 2);
+    paint.fill();
+  }
+  paint.fillStyle = "#e59123";
+  paint.beginPath();
+  paint.arc(0, 0, 11, 0, Math.PI * 2);
+  paint.fill();
+  const NF = LOWEND ? 2500 : 5000;
+  const flowers = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(0.132, 0.132).rotateX(-Math.PI / 2),
+    basic(0xffffff, { map: new THREE.CanvasTexture(daisy), side: THREE.DoubleSide, alphaTest: 0.45 }),
+    NF,
+  );
   for (let i = 0; i < NF; i++) {
-    const [x, z] = spot();
-    dm.position.set(x, terrainH(x, z) + rand(0.12, 0.32), z);
-    dm.rotation.set(rand(-0.3, 0.3), rand(0, 6.28), rand(-0.3, 0.3));
-    dm.scale.setScalar(rand(0.7, 1.3));
+    // Groups of wildflowers on the way down to the lake.
+    const [x, z] = i < 178 ? [(i % 2 === 0 ? 1 : -1) * rand(0.36, 3.2), rand(-20, -15.4)] : spot();
+    dm.position.set(x, terrainH(x, z) + rand(0.32, 0.54), z);
+    dm.rotation.set(rand(-0.9, 0.9), rand(0, 6.28), rand(-0.65, 0.65));
+    dm.scale.setScalar(rand(0.64, 1.1));
     dm.updateMatrix();
     flowers.setMatrixAt(i, dm.matrix);
-    flowers.setColorAt(i, col.set([0xffffff, 0xffffff, 0xfff6d8, 0xffcf3a, 0xffb52e, 0x9fb8ff][i % 6]));
+    flowers.setColorAt(i, col.set([0xffffff, 0xffffff, 0xfff6d8, 0xffcf3a, 0xffb52e, 0x749fff][i % 6]));
   }
   scene.add(flowers);
+  // Keep the stems rooted while the blossoms tilt in different directions.
+  const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.003, 0.005, 1, 3), basic(0x57772d), NF);
+  for (let i = 0; i < NF; i++) {
+    flowers.getMatrixAt(i, dm.matrix);
+    const pos = dm.position.setFromMatrixPosition(dm.matrix),
+      groundY = terrainH(pos.x, pos.z),
+      height = pos.y - groundY;
+    dm.rotation.set(0, 0, 0);
+    dm.scale.set(1, height, 1);
+    pos.y -= height / 2;
+    dm.updateMatrix();
+    stems.setMatrixAt(i, dm.matrix);
+  }
+  scene.add(stems);
 }
 // drifting motes of light over the yard
 const MN = 90,
@@ -464,6 +544,7 @@ function updateScenery(dt) {
   waterTex.offset.set(clockT * 0.006, clockT * 0.002);
   lakeTime.value = clockT;
   grassTime.value = clockT;
+  updateSanctuary(clockT);
   updateStreaks(dt);
   lakeShimmer.position.x = Math.sin(clockT * 0.15) * 0.16;
   for (let i = 0; i < MN; i++) {

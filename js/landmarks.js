@@ -393,7 +393,7 @@ const gateMoteGeometry = new THREE.BufferGeometry(),
     scene.add(m);
   }
 }
-const plaza = new THREE.Mesh(new THREE.CircleGeometry(4, 48), toon(0xc4b48c, 0));
+const plaza = new THREE.Mesh(new THREE.CircleGeometry(4, 48), toon(0x776c59, 0));
 plaza.rotation.x = -Math.PI / 2;
 plaza.position.y = 0.005;
 plaza.receiveShadow = true;
@@ -409,7 +409,7 @@ for (const r of [1.4, 3.6]) {
 {
   const positions = [],
     colors = [],
-    palette = [0xbdb28f, 0xcfc29c, 0xb5a987, 0xd2c6a2, 0xc2b592],
+    palette = [0x989481, 0xa7a692, 0x99937f, 0xafaa92, 0xa09c89],
     c = new THREE.Color();
   for (const [inner, outer, count, offset] of [
     [0.38, 1.34, 12, 0],
