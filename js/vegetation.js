@@ -1,3 +1,9 @@
+function onGardenPath(x, z) {
+  for (const { dx, dz } of glades) {
+    if (x * dx + z * dz > 9 && Math.abs(x * dz - z * dx) < 0.86) return true;
+  }
+  return false;
+}
 // Paint a continuous rose gradient and broken blossom highlights onto the crown.
 function blossomPaint() {
   const c = document.createElement("canvas");
@@ -168,7 +174,8 @@ for (let i = 0; i < 27; i++) {
       x = Math.sin(angle) * r,
       z = Math.cos(angle) * r;
     const k = 0.5 + 0.25 * Math.cos(z * 0.7 + x * 0.93) + 0.25 * Math.sin(x * 0.63 - z * 0.4);
-    const s = rand(0.46, 1.28) * (z < 0 && Math.abs(x - pathX(z)) < 0.85 ? 0.16 : 1);
+    const lane = (x > 6.9 && x < 16.3 && Math.abs(z) < 1.62) || onGardenPath(x, z);
+    const s = lane ? 0.01 : rand(0.46, 1.28) * (z < 0 && Math.abs(x - pathX(z)) < 0.85 ? 0.16 : 1);
     o.position.set(x, surfaceHeight(x, z) - 0.03, z);
     o.rotation.y = angle * 3.7;
     o.scale.set(s, s, s);
@@ -184,7 +191,12 @@ for (let i = 0; i < 560; i++) {
     r = rand(3.2, 22),
     x = Math.cos(a) * r,
     z = Math.sin(a) * r;
-  if (z < 0 && Math.abs(x - pathX(z)) < 1.1) continue;
+  if (
+    onGardenPath(x, z) ||
+    (x > 6.7 && x < 16.5 && Math.abs(z) < 2) ||
+    (z < 0 && Math.abs(x - pathX(z)) < 1.1)
+  )
+    continue;
   const c = [0xffcd62, 0xff967c, 0x97faf4, 0xf1c3ff, 0xfff0af][i % 5];
   for (let j = 0; j < 4; j++) {
     const u = x + rand(-0.42, 0.42),
@@ -200,7 +212,12 @@ for (let i = 0; i < 55; i++) {
     r = rand(5, 21),
     x = r * Math.cos(a),
     z = r * Math.sin(a);
-  if (z < 0 && Math.abs(x - pathX(z)) < 1.1) continue;
+  if (
+    onGardenPath(x, z) ||
+    (x > 6.7 && x < 16.5 && Math.abs(z) < 2) ||
+    (z < 0 && Math.abs(x - pathX(z)) < 1.1)
+  )
+    continue;
   for (let j = 0; j < 3; j++) {
     const u = x + rand(-0.39, 0.39),
       v = z + rand(-0.39, 0.39),

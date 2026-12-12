@@ -3,13 +3,44 @@ const smoothGarden = (a, b, x) => {
   const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
 };
-function terrainH(x, z) {
+// Local +z faces back towards the garden. The four routes avoid the cast
+// targets, tree house and puzzle lane. Both physics and the mesh use this map.
+const glades = ["Starfall Court", "Bellwood", "Buttoncap Village", "Lotus Spring"].map((name, i) => {
+  const angle = [-0.16, 1.99, Math.PI, 4.79][i];
+  const dx = Math.sin(angle),
+    dz = -Math.cos(angle);
+  return { name, angle, dx, dz, x: dx * 46, z: dz * 46, tint: [0xb4acff, 0xffd579, 0xff91b4, 0x70ffdd][i] };
+});
+function gardenHeight(x, z) {
   const r = Math.hypot(x, z) + 1.6 * Math.sin(x * 0.34) * Math.sin(z * 0.45);
   const hills = Math.sin(x * 0.37 + z * 0.19) * 0.45 + Math.cos(z * 0.46) * 0.48;
-  return smoothGarden(13, 21, r) * hills - 4.8 * smoothGarden(23, 34, r);
+  let height = smoothGarden(13, 21, r) * hills - 4.8 * smoothGarden(23, 34, r);
+  if (r < 17) return height;
+  for (const site of glades) {
+    const along = x * site.dx + z * site.dz;
+    if (along < 16) continue;
+    const distance = Math.hypot(x - site.x, z - site.z);
+    const bank = smoothGarden(6, 19, distance);
+    const garden = 1.1 - bank * 5.9 + bank * (1 - bank) * hills * 4;
+    const across = Math.abs(x * site.dz - z * site.dx);
+    const route = smoothGarden(2, 7, across);
+    const trail = (0.15 + 0.75 * smoothGarden(22, 41, along)) * (1 - route) - 4.8 * route;
+    height = Math.max(height, garden);
+    if (along < 46) height += Math.max(0, trail - height) * smoothGarden(17, 21, along);
+  }
+  return height;
+}
+// Cache the one-metre terrain samples used for grass, Rapier and player movement.
+const heightGrid = new Float32Array(201 * 201);
+for (let z = -100; z <= 100; z++)
+  for (let x = -100; x <= 100; x++) heightGrid[(z + 100) * 201 + x + 100] = gardenHeight(x, z);
+function terrainH(x, z) {
+  if (Number.isInteger(x) && Number.isInteger(z) && Math.abs(x) <= 100 && Math.abs(z) <= 100)
+    return heightGrid[(z + 100) * 201 + x + 100];
+  return gardenHeight(x, z);
 }
 const ground = (() => {
-  const n = 160,
+  const n = 200,
     g = new THREE.PlaneGeometry(n, n, n, n).rotateX(-Math.PI / 2),
     p = g.attributes.position;
   const colors = [],
@@ -24,7 +55,7 @@ const ground = (() => {
     const k = 0.45 + 0.22 * Math.sin(x * 0.46 + z * 0.5) + 0.22 * Math.sin(x * 0.24 - z * 0.78);
     c.set(0x258e85)
       .lerp(blue, k)
-      .lerp(mist, smoothGarden(21, 32, Math.hypot(x, z)));
+      .lerp(mist, smoothGarden(1.6, 4.6, -y));
     colors.push(c.r, c.g, c.b);
   }
   g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));

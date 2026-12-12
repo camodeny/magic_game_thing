@@ -2,7 +2,7 @@
 
 Rune Rings: a WebXR prototype of a radial "verb" magic system for VR.
 
-Hold the trigger and drag your hand into a rune to pick a verb (Force, Bind, Shape, Reveal, Create, Break), drag again to pick its form, or drag down into **Chain** to add another verb (up to three). Pause to see the currents. Move a short way toward a spell to see its name. Release to cast; your other hand aims. Combos are hidden: some fizzle, and blank stone slabs in the garden show recipes when hit with Reveal.
+Hold the trigger and drag your hand into a rune to pick a verb (Force, Bind, Shape, Reveal, Create, Break), drag again to pick its form, or drag down into **Chain** to add another verb (up to three). Pause to see the currents. Reach partway toward a spell to see its name and watch the sparks form a solid object. Pull back to let it dissolve. Release to cast; your other hand aims. Combos are hidden: some fizzle, and blank stone slabs in the garden show recipes when hit with Reveal.
 
 Play it at https://camodeny.github.io/magic_game_thing/ in the Quest browser and press **Enter VR**. On desktop, select **Enter garden** to play with a mouse. Use **Menu** or **Esc** to return to the launch screen. **Controls & settings** includes the casting guide, sound, ring visibility, and garden reset.
 
@@ -21,6 +21,7 @@ There is no build step. `index.html` loads three.js r128 from a CDN, imports and
 | `js/terrain.js`    | Terrain height function, ground mesh, height sampling                     |
 | `js/physics.js`    | Rapier world, terrain heightfield, player collider, stepping, ray queries |
 | `js/orchard.js`    | Wishing trees, houses, lanterns and instanced scenery                     |
+| `js/glades.js`     | Lantern trails, four outer gardens and their spell reactions              |
 | `js/spirits.js`    | Lantern hares, falling petals and scenery animation                       |
 | `js/vegetation.js` | Path, compass floor, meadow, blossoms and mushrooms                       |
 | `js/solids.js`     | Solids to stand on (box colliders that follow their meshes), the ledge    |
@@ -32,11 +33,14 @@ There is no build step. `index.html` loads three.js r128 from a CDN, imports and
 | `js/properties.js` | Property states (friction, polarity, heat), fire, and the 3-change budget |
 | `js/puzzles.js`    | Puzzle areas (the Lodestone Run), heavy and fixed bodies                  |
 | `js/input.js`      | Tether and grapple, controllers, mouse and keyboard                       |
+| `js/relics.js`     | Procedural spell models and particle targets                              |
 | `js/orbs.js`       | Spell particle shaders and flowing electrical connections                 |
 | `js/casting.js`    | The rune rings and casting flow                                           |
 | `js/main.js`       | Page buttons and the frame loop                                           |
 
 Spells never call Rapier directly. They read `b.mesh.position`, write `b.vel` and `b.av`, and set the spell timers (`hold`, `float`, `tether`, `wellT`) and flags (`stuck`, `mass`, `fixed`, property states). `updateBodies` in `js/bodies.js` copies those into Rapier before each step and reads the results back.
+
+Follow the lantern paths to Starfall Court, Bellwood, Buttoncap Village and Lotus Spring. Cast near a landmark to stir its lights.
 
 The garden is procedural. The launch view uses a separate camera. Entering the garden returns to the player camera without moving the XR rig.
 
