@@ -48,9 +48,10 @@ const dustGeometry = (() => {
   return g;
 })();
 const streamVertex = `
- uniform float time,focus,seed,disc;
+ uniform float disc;
+ ${charmMotion}
  ${currentMath}
- uniform int form,variant;
+
  uniform float phase;
  uniform vec3 tangent;
  attribute vec3 destination;
@@ -60,70 +61,13 @@ const streamVertex = `
   float t=time+seed;
   float k=position.x,h=position.y,j=position.z;
   bool thread=j<0.;
-  if(thread){
-    j=.5;
-    if(form==2)h=(floor(k*15.)+.5)/15.;
-    if(form==3&&h<.5)j=.24;
-    if(form==5)h=(floor(k*11.)+.5)/11.;
-  }
   float a=tau*k,side=h>.5?1.:-1.;
   float p=fract(k+t*.37);
-  vec3 v;
-  light=.48+j*.52;
-  hot=pow(j,4.);
-  if(form==0){
-    // The ascending spiral widens and breaks into embers at its crest.
-    a=p*15.-t*4.+side*1.56;
-    float r=(.13+.6*sin(p*3.14))*(.7+.37*j);
-    v=vec3(r*cos(a),p*1.86-.89+.12*sin(3.*a),r*sin(a));
-    v.x+=.2*sin(7.*p-t*2.);
-    hot+=.54*(1.-p);
-  }else if(form==1){
-    // Twin currents braided into a slowly turning knot.
-    a+=t*.9;
-    float b=2.*a+t*.41;
-    float r=.55+.27*cos(3.*a);
-    v=vec3(r*cos(b),r*sin(b),.48*sin(3.*a));
-    light*=.74+.25*cos(5.*a-t*6.);
-  }else if(form==2){
-    // Faceted crystal spires, traced along their edges from foot to tip.
-    float stem=floor(k*3.)-1.;
-    p=fract(k*3.+t*.26);
-    a=floor(h*5.)*tau/5.+t*.72;
-    float r=(.27-.073*abs(stem))*min(1.,min(p*4.,(1.-p)*3.));
-    v=vec3(stem*(.32+.21*p)+cos(a)*r,p*(1.68-.46*abs(stem))-.74,sin(a)*r);
-    hot+=p*.42;
-  }else if(form==3){
-    // Reveal blinks, with a second ring of moving dust in the iris.
-    float blink=1.-.92*pow(max(0.,cos(t*1.62)),72.);
-    v=vec3(.98*cos(a),.51*sin(a)*(.5+.5*abs(sin(a)))*blink,.12*cos(a));
-    if(j<.4){
-      float r=.14+.17*fract(j*2.5+t*.31);
-      v=vec3(.13*sin(t)+r*cos(a),r*sin(a)*blink,.24);
-      light=.83;hot=.44;
-    }
-    if(j>.89)v.xy*=1.18+.18*sin(t+a*9.);
-  }else if(form==4){
-    // A butterfly unfurls as its wings beat towards the viewer.
-    float beat=.44+.41*sin(t*4.9);
-    float s=sin(a),c=cos(a);
-    float x=.06+(.49+.21*s)*(1.+c);
-    v=vec3(side*x*cos(beat),s*.71+.12*sin(t*3.),x*sin(beat));
-    if(j<.17)v=vec3(side*k*.27,k*.6+.22,.1);
-    else v.xz*=.70+.18*sin(3.*a);
-  }else if(form==5){
-    // Separate seams fly apart and reassemble.
-    float ray=floor(11.*h);
-    if(thread)k=fract(k*11.);
-    a=ray*2.4+t*.38;
-    float r=(.08+.82*k)*(.73+.32*sin(3.*t+ray));
-    a+=.17*sin(floor(k*5.)*2.+ray);
-    v=vec3(cos(a)*r,sin(a)*r,r*.46*sin(ray));
-    hot+=.65*(1.-k);
-  }else{
-    a+=t*.61;
-    v=vec3(.5*cos(a),.5*sin(a),.33*sin(2.*a));
-    light*=.46;
+  vec3 v=charm(destination);
+  light=.33+j*.44;
+  hot=pow(max(j,0.),4.);
+  if(thread){
+    v+=.07*vec3(cos(3.*a+t),sin(a+t),cos(a-t));
   }
   // Form spells have their own silhouettes and motion within each colour family.
   if(variant==1 || variant==2 || variant==3){
@@ -175,7 +119,7 @@ const streamVertex = `
   // Unbound threads flutter and drift. Keep part of each silhouette in
   // the current so a player can still recognise the resting spells.
   float drift=time*.92+seed*5.;
-  float loose=(1.-focus)*(.59+.24*sin(drift));
+  float loose=(1.-focus)*(.23+.12*sin(drift));
   float lane=thread?side:floor(h*4.)-1.5;
   float bend=sin(k*tau*2.+drift*2.+lane);
   vec3 wisp=vec3((k-.5)*1.85,.34*bend+.25*lane,.45*cos(k*tau+drift+lane));
@@ -183,12 +127,12 @@ const streamVertex = `
   v=mix(v,wisp,loose*(thread?.48:.79));
   v+=loose*vec3(.34*sin(drift),.33*cos(drift*1.3),.36*sin(drift*.88));
   float gather=smoothstep(.03+.19*position.x,.9+.1*position.x,focus);
-  v=mix(v,destination,gather);
+  v=mix(v,charm(destination),gather);
   vec4 mv=modelViewMatrix*vec4(v*.035,1.);
   gl_Position=projectionMatrix*mv;
   gl_PointSize=clamp((thread?3.4:1.5+hot*2.6+focus)*disc*projectionMatrix[1][1]*.36/-mv.z,1.15,14.);
-  if(thread){light=.24+.065*surge;hot=.09;}
-  light*=1.-.72*gather;
+  if(thread){light=.095+.03*surge;hot=.09;}
+  light*=.42-.26*gather;
  }`;
 const streamFragment = `
  uniform vec3 tint;uniform float visibility;
@@ -206,7 +150,7 @@ const families = [
   ["Create", "Crate", "Platform", "Orb"],
   ["Break", "Shatter", "Unmake", "Rain", "Volley", "Fault", "Burst"],
 ];
-const spectra = [0xff5314, 0x159fff, 0xb769ff, 0xffba17, 0x15ff9b, 0xff1655, 0x916aff];
+const spectra = [...VERBS.map((name) => VC[name]), 0xbc9aff];
 function spellOrb(data, dir, disc) {
   const root = new THREE.Group();
   root.position.copy(dir).multiplyScalar(SLOT_R);
@@ -290,15 +234,15 @@ function spellOrb(data, dir, disc) {
     lastTime = t;
     target = THREE.MathUtils.clamp(target + ((focus ? 1 : -1) * dt) / 0.29, 0, 1);
     const turn = 0.29 * Math.sin(t * 1.8 + dir.y);
-    stream.rotation.y = turn * target;
+    stream.rotation.y = turn * (0.47 + 0.53 * target);
     solid.rotation.copy(stream.rotation);
-    solid.visible = target > 0.49;
+    solid.visible = !data.off;
     const opacity = vis * (data.off ? 0.17 : 1);
     root.visible = opacity > 0.001;
     uniforms.visibility.value = opacity;
     uniforms.focus.value = target;
     root.scale.setScalar(disc * (1 + target * 0.32));
-    halo.material.opacity = opacity * (0.52 + 0.1 * Math.sin(t * 3 + form) + target * 0.22);
+    halo.material.opacity = opacity * (0.32 + 0.1 * Math.sin(t * 3 + form) + target * 0.22);
     caption.visible = target > 0.04;
     caption.material.opacity = opacity * target;
   };
@@ -391,27 +335,19 @@ function connectOrbs(slots, two) {
    }`,
     fragmentShader: `uniform float time,opacity;varying vec3 hue;varying vec2 q;varying float charge;
    ${currentMath}
-   float hash(float x){return fract(sin(x*48.7)*1253.11);}
-   float noise1(float x){
-      float a=floor(x);
-      return mix(hash(a),hash(a+1.),fract(x))-.5;
-   }
    void main(){
      float u=q.x,t=time;
-     float pulse=pulseAt(u,t);
-     float spread=.5+.5*cos(TAU*u);
-     float electric=(noise1(u*23.-t*9.)+.5*noise1(u*41.-t*13.))*.062;
+     float flow=u-t*.57;
+     float surge=pulseAt(u,t);
      float y=q.y-current(u,t,0.)/.032;
-     float mainArc=abs(y-electric);
-     float fork=abs(q.y-current(u,t,2.4)/.032+electric);
-     float third=abs(q.y-current(u,t,4.1)/.032);
-     float core=exp(-mainArc*45.)+.53*exp(-fork*57.)+.35*exp(-third*62.);
-     float mist=exp(-abs(y)*6.)+.66*exp(-fork*8.)+.37*exp(-third*9.);
-     float flow=u-t*1.14;
-     float glitter=beat(flow*19.)*exp(-abs(y-.22*sin(flow*TAU*11.))*58.);
-     float intensity=(.72+.52*charge+.68*pulse)*(1.-.36*spread);
-     vec3 color=hue*(.28*mist+core+.4*glitter)+vec3(1.,.92,.85)*(.56*core+.8*glitter);
-     gl_FragColor=vec4(color,opacity*intensity);
+     float silk=q.y-current(u,t,2.4)/.032;
+     float width=.29+.09*sin(TAU*flow);
+     float veil=exp(-y*y/(width*width));
+     float hem=exp(-abs(y+.5*width)*32.)+.72*exp(-abs(silk)*29.);
+     float stars=beat(flow*5.)*exp(-abs(silk)*43.);
+     vec3 pearl=vec3(1.,.89,.65);
+     vec3 color=mix(hue,pearl,.19)*(.46*veil+.44*hem)+pearl*(.78*stars+.2*hem);
+     gl_FragColor=vec4(color,opacity*(.73+.54*charge+.31*surge)*(1.-.64*pow(.5+.5*cos(TAU*u),3.)));
    }`,
   });
   const mesh = new THREE.Mesh(geo, mat);

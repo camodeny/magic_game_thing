@@ -5,12 +5,12 @@ const V3 = THREE.Vector3;
 const UP = new V3(0, 1, 0);
 const VERBS = ["Force", "Bind", "Shape", "Reveal", "Create", "Break"];
 const VC = {
-  Force: "#ff8a3d",
-  Bind: "#4fc3ff",
-  Shape: "#d9a35b",
-  Reveal: "#f5e15a",
-  Create: "#6ee08a",
-  Break: "#ff4d6d",
+  Force: "#ff9663",
+  Bind: "#ffc64e",
+  Shape: "#70e5ec",
+  Reveal: "#b69aff",
+  Create: "#67ecad",
+  Break: "#ff779e",
 };
 const MOD_SLOTS = [0, 1, 5, 2, 4];
 const SLOT_R = 0.115,

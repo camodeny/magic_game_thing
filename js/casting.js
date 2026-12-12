@@ -83,10 +83,10 @@ const veilTexture = (() => {
   c.width = c.height = 256;
   const g = c.getContext("2d"),
     wash = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-  wash.addColorStop(0, "#0c0525a3");
-  wash.addColorStop(0.35, "#0c0525e3");
-  wash.addColorStop(0.49, "#0c0525bc");
-  wash.addColorStop(1, "#0c052500");
+  wash.addColorStop(0, "#43275240");
+  wash.addColorStop(0.35, "#39205396");
+  wash.addColorStop(0.49, "#45275c75");
+  wash.addColorStop(1, "#45275c00");
   g.fillStyle = wash;
   g.fillRect(0, 0, 256, 256);
   return new THREE.CanvasTexture(c);
