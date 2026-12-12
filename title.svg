@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 420 300">
+  <title>Rune Rings</title>
+  <defs>
+    <linearGradient id="ink" x2="0" y2="1">
+      <stop stop-color="#fffbe3"/><stop offset=".64" stop-color="#fff3c9"/><stop offset="1" stop-color="#ffc486"/>
+    </linearGradient>
+    <path id="R" fill-rule="evenodd" d="M3 23Q16 -4 63 1C111 6 103 57 57 61 84 75 77 118 119 111 89 137 67 117 55 91Q43 62 34 63L28 102Q28 110 39 113L0 113Q10 108 12 96L26 16Q15 16 3 23ZM35 54C73 54 87 4 46 11Z"/>
+    <path id="n" d="M0 76L11 17Q12 9 4 9L30 1 26 26C47 -10 78 -8 71 25L65 59Q63 73 79 59 71 81 55 78Q44 76 47 59L54 22C56 6 29 20 24 42L18 76Z"/>
+    <path id="twinkle" d="M0 -19Q2 -2 13 0Q2 2 0 19Q-2 2 -13 0Q-2 -2 0 -19"/>
+    <path id="sprig" d="M0 0Q-39 -22 -53 -7 -39 -15 0 3Q-25 1 -32 11 -10 14 0 3L20 6Q11 -21 -6 -21 -5 -10 10 2Z"/>
+  </defs>
+  <g fill="url(#ink)" transform="rotate(-6 210 150)">
+    <use xlink:href="#R" x="57" y="24"/>
+    <path d="M154 69L182 61 172 113C169 135 199 115 201 95L207 64 226 62 216 123Q216 133 229 122 220 143 206 140 195 139 199 119C176 152 149 145 154 117L162 78Q164 69 154 69Z"/>
+    <use xlink:href="#n" x="229" y="62"/>
+    <path fill-rule="evenodd" d="M325 111C322 137 348 136 367 115 361 148 304 154 306 111 308 77 331 59 351 62 380 65 376 105 325 111ZM326 103C362 94 355 62 342 71Q329 78 326 103Z"/>
+    <use xlink:href="#R" x="25" y="142"/>
+    <path d="M127 187L154 179 144 236Q142 251 158 238 148 258 134 257 122 256 126 236L133 195Q134 188 127 187Z"/>
+    <use xlink:href="#twinkle" x="148" y="161"/>
+    <use xlink:href="#n" x="160" y="179"/>
+    <path fill-rule="evenodd" d="M300 183L320 179 307 252C300 298 237 302 234 274 232 257 256 253 280 253 232 278 279 304 289 254L292 237C267 272 234 253 245 215 253 186 283 166 299 194ZM295 211C300 181 273 180 264 216 255 256 289 246 295 211Z"/>
+    <path d="M375 201C378 171 331 190 356 208 367 215 382 222 377 237 369 265 320 263 319 240Q320 228 334 230C321 254 376 253 355 234 345 225 322 220 328 200 335 173 386 172 385 191 385 196 380 201 375 201Z"/>
+  </g>
+  <g fill="#ffce88">
+    <use xlink:href="#twinkle" x="207" y="30"/><use xlink:href="#twinkle" x="391" y="115"/>
+    <use xlink:href="#twinkle" x="27" y="116"/>
+    <use xlink:href="#sprig" transform="translate(169 39) scale(.7) rotate(-155)"/>
+    <use xlink:href="#sprig" transform="translate(246 39) scale(-.7 .7) rotate(-155)"/>
+    <circle cx="188" cy="32" r="2.6"/><circle cx="227" cy="32" r="2.6"/>
+    <path d="M141 283Q160 256 229 268 171 267 141 283"/>
+  </g>
+</svg>

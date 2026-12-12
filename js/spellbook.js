@@ -83,60 +83,6 @@ function drawGlyph(g, key, cx, cy, s, color) {
   g.stroke();
   g.restore();
 }
-const texCache = new Map();
-function slotTexture(glyph, label, color) {
-  const k = glyph + "|" + label + "|" + color;
-  if (texCache.has(k)) return texCache.get(k);
-  const c = document.createElement("canvas");
-  c.width = c.height = 256;
-  const g = c.getContext("2d");
-  const enamel = g.createRadialGradient(128, 82, 0, 128, 128, 118);
-  enamel.addColorStop(0, "#25304a");
-  enamel.addColorStop(1, "#080c1c");
-  g.beginPath();
-  g.arc(128, 128, 111, 0, Math.PI * 2);
-  g.fillStyle = enamel;
-  g.shadowColor = color;
-  g.shadowBlur = 14;
-  g.fill();
-  g.strokeStyle = color;
-  g.lineWidth = 5;
-  g.stroke();
-  g.shadowBlur = 0;
-  g.strokeStyle = "#f6d297";
-  g.lineWidth = 2;
-  for (let i = 0; i < 4; i++) {
-    g.save();
-    g.translate(128, 128);
-    g.rotate((i * Math.PI) / 2);
-    g.beginPath();
-    g.arc(0, 0, 102, 0.08, Math.PI / 2 - 0.08);
-    g.stroke();
-    g.fillStyle = "#ffe4a3";
-    g.beginPath();
-    g.moveTo(94, 0);
-    g.lineTo(110, -7);
-    g.lineTo(126, 0);
-    g.lineTo(110, 7);
-    g.fill();
-    g.restore();
-  }
-  g.shadowColor = color;
-  g.shadowBlur = 11;
-  drawGlyph(g, glyph, 128, label ? 97 : 128, label ? 79 : 110, color);
-  g.shadowBlur = 0;
-  if (label) {
-    g.fillStyle = "#fff6e0";
-    g.font = "600 37px system-ui,sans-serif";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(label, 128, 168, 176);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.anisotropy = 4;
-  texCache.set(k, t);
-  return t;
-}
 function makeTextPlane(w, h, cw, ch) {
   const c = document.createElement("canvas");
   c.width = cw;
@@ -181,11 +127,12 @@ book.mesh.material.depthTest = true;
 book.mesh.renderOrder = 0;
 scene.add(book.mesh);
 const lectern = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.9, 8), toon(0x7a5232));
-lectern.position.set(-1.5, 0.45, -1.8);
+lectern.position.set(-2.15, 0.45, -2.35);
 scene.add(lectern);
 function placeBook() {
-  book.mesh.position.set(-1.5, 1.45, -1.8);
-  book.mesh.lookAt(0, 1.45, 0);
+  book.mesh.scale.setScalar(0.78);
+  book.mesh.position.set(-2.15, 1.28, -2.35);
+  book.mesh.lookAt(0, 1.92, 0);
 }
 placeBook();
 function drawBook() {
@@ -193,9 +140,9 @@ function drawBook() {
     W = 1024;
   g.clearRect(0, 0, W, 1384);
   const cover = g.createLinearGradient(0, 0, W, 1384);
-  cover.addColorStop(0, "#263451");
-  cover.addColorStop(0.6, "#10172b");
-  cover.addColorStop(1, "#1b2340");
+  cover.addColorStop(0, "#572e61");
+  cover.addColorStop(0.6, "#241836");
+  cover.addColorStop(1, "#342657");
   g.fillStyle = cover;
   g.fillRect(0, 0, W, 1384);
   g.strokeStyle = "#c9a56b";
@@ -273,7 +220,7 @@ function drawBook() {
 // ---------- murals (hidden hints)
 const murals = [];
 function makeMural(x, z, recipe, lineA, lineB) {
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.8, 0.45), stoneMat);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.8, 0.45), toon(0x57456e, 0.09));
   slab.position.set(x, 1.4, z);
   slab.lookAt(0, 1.4, 0);
   slab.castShadow = slab.receiveShadow = true;
@@ -281,7 +228,7 @@ function makeMural(x, z, recipe, lineA, lineB) {
   rayTargets.push(slab);
   addSolid(slab, true);
   // Weathered carved border provides a silhouette even before the hint is revealed.
-  const trim = toon(0x827f70, 0.1),
+  const trim = toon(0xab6875, 0.1),
     inlay = toon(0xb8ab86, 0.12);
   for (const [px, py, w, h] of [
     [-1.08, 0, 0.12, 2.65],
@@ -296,6 +243,18 @@ function makeMural(x, z, recipe, lineA, lineB) {
   const crest = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.032, 6, 20), inlay);
   crest.position.set(0, 0.97, 0.31);
   slab.add(crest);
+  const arch = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.2, 1.2, 0.44, 32, 1, false, -Math.PI / 2, Math.PI),
+    slab.material,
+  );
+  arch.rotation.x = -Math.PI / 2;
+  arch.position.y = 1.39;
+  arch.scale.z = 0.62;
+  slab.add(arch);
+  const medallion = new THREE.Mesh(new THREE.OctahedronGeometry(0.145), basic(0xffcc87));
+  medallion.position.set(0, 0.97, 0.31);
+  medallion.scale.x = 0.57;
+  slab.add(medallion);
   const tp = makeTextPlane(2.05, 2.4, 512, 600);
   const g = tp.g;
   g.clearRect(0, 0, 512, 600);

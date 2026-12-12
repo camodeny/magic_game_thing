@@ -70,40 +70,27 @@ function knownMods() {
 // Two-ring test (TWO_RINGS): where a slot sits, as a direction from the rings' centre in the face's frame
 // (x right, y up, z toward the face). Both rings are upright; ring 1's right side swings away from the face,
 // ring 2's swings toward it.
-const ringLineGeo = new THREE.RingGeometry(SLOT_R - 0.0012, SLOT_R + 0.0012, 64);
 // The rings are squat: wider than they are tall. This returns a slot's place on a ring of radius 1.
 function leanDir(deg, toward) {
   const a = THREE.MathUtils.degToRad(deg),
     side = Math.sin(a) * LEAN * RING2_WIDE;
   return new V3(side, Math.cos(a) * RING2_TALL, toward ? side : -side);
 }
-// Bake the selection circle and compass marks into one shared texture.
-const compassMap = (() => {
+// A soft pool of night behind the sparks keeps the bright sky from washing them out.
+const veilGeometry = new THREE.PlaneGeometry(0.69, 0.69);
+const veilTexture = (() => {
   const c = document.createElement("canvas");
-  c.width = c.height = 512;
-  const g = c.getContext("2d");
-  g.translate(256, 256);
-  g.strokeStyle = "#ffe1a5";
-  g.shadowColor = "#301837";
-  g.shadowBlur = 5;
-  for (const radius of [191, 208]) {
-    g.lineWidth = radius === 208 ? 4 : 2;
-    g.beginPath();
-    g.arc(0, 0, radius, 0, Math.PI * 2);
-    g.stroke();
-  }
-  for (let i = 0; i < 72; i++) {
-    g.lineWidth = i % 6 === 0 ? 5 : 2;
-    g.beginPath();
-    g.moveTo(0, i % 6 === 0 ? 181 : 196);
-    g.lineTo(0, i % 6 === 0 ? 237 : 205);
-    g.stroke();
-    g.rotate(Math.PI / 36);
-  }
+  c.width = c.height = 256;
+  const g = c.getContext("2d"),
+    wash = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  wash.addColorStop(0, "#0c0525a3");
+  wash.addColorStop(0.35, "#0c0525e3");
+  wash.addColorStop(0.49, "#0c0525bc");
+  wash.addColorStop(1, "#0c052500");
+  g.fillStyle = wash;
+  g.fillRect(0, 0, 256, 256);
   return new THREE.CanvasTexture(c);
 })();
-const compassSize = (SELECT_R * 512) / 208;
-const compassGeometry = new THREE.PlaneGeometry(compassSize, compassSize);
 function nearestSlot(local) {
   let best = -1,
     bd = -2;
@@ -117,109 +104,60 @@ function nearestSlot(local) {
   });
   return best;
 }
+const centerGeometry = new THREE.OctahedronGeometry(0.004);
+function removeRing() {
+  if (!cast.ring) return;
+  scene.remove(cast.ring);
+  cast.ring.userData.links.geometry.dispose();
+  cast.ring.traverse((o) => {
+    if (o.material) o.material.dispose();
+  });
+  cast.ring = null;
+}
 function buildRing() {
-  if (cast.ring) {
-    scene.remove(cast.ring);
-    cast.ring.traverse((o) => {
-      if (o.material) o.material.dispose();
-    });
-  }
+  removeRing();
   const slots = new Array(6).fill(null);
-  if (cast.level === "verb")
-    VERBS.forEach((v, i) => (slots[i] = { glyph: v, label: v, color: VC[v], off: cast.verbs.includes(v) }));
+  if (cast.level === "verb") VERBS.forEach((v, i) => (slots[i] = { label: v, off: cast.verbs.includes(v) }));
   else if (cast.level === "mod") {
-    const sp = knownMods(),
-      col = curColor();
-    if (sp) sp.mods.forEach((m, i) => (slots[MOD_SLOTS[i]] = { glyph: "dot", label: m.name, color: col }));
-    else MOD_SLOTS.forEach((s) => (slots[s] = { glyph: "?", label: "", color: "#c9c4ff" }));
-    if (cast.verbs.length < 3) slots[3] = { glyph: "Return", label: "Chain", color: "#ffffff" };
+    const sp = knownMods();
+    if (sp) sp.mods.forEach((m, i) => (slots[MOD_SLOTS[i]] = { label: m.name }));
+    else MOD_SLOTS.forEach((s) => (slots[s] = { label: "" }));
+    if (cast.verbs.length < 3) slots[3] = { label: "Chain" };
   }
   const grp = new THREE.Group();
   grp.userData.born = clockT;
   grp.userData.meshes = [];
   const center = new THREE.Mesh(
-    new THREE.RingGeometry(0.009, 0.011, 24),
+    centerGeometry,
     basic(curColor(), { transparent: true, depthTest: false, depthWrite: false }),
   );
   center.renderOrder = 999;
   grp.add(center);
   const guide = new THREE.Mesh(
-    compassGeometry,
-    basic(0xffffff, { map: compassMap, transparent: true, opacity: 0, depthTest: false, depthWrite: false }),
+    veilGeometry,
+    basic(0xffffff, { map: veilTexture, transparent: true, opacity: 0, depthTest: false, depthWrite: false }),
   );
-  guide.renderOrder = 999;
+  guide.renderOrder = 995;
   grp.add(guide);
   grp.userData.guide = guide;
-  const geo = new THREE.PlaneGeometry(SLOT_SIZE, SLOT_SIZE);
-  const two = TWO_RINGS && cast.level === "verb",
-    disc = TWO_RINGS ? RING2_DISC : 1;
+  const two = TWO_RINGS && cast.level === "verb";
   if (TWO_RINGS) grp.scale.setScalar(RING2_SCALE);
-  slots.forEach((s, i) => {
-    if (!s) {
+  if (two) for (const [, label] of RING2_SLOTS) slots.push({ label });
+  slots.forEach((data, i) => {
+    if (!data) {
       grp.userData.meshes.push(null);
       return;
     }
-    const m = new THREE.Mesh(
-      geo,
-      basic(0xffffff, {
-        map: slotTexture(s.glyph, s.label, s.color),
-        transparent: true,
-        depthTest: false,
-        depthWrite: false,
-        opacity: 0,
-      }),
-    );
     const a = (i * Math.PI) / 3;
-    m.userData.dir = two ? leanDir(i * 60, false) : new V3(Math.sin(a), Math.cos(a), 0);
-    m.position.copy(m.userData.dir).multiplyScalar(SLOT_R);
-    m.userData.dir.normalize();
-    m.renderOrder = 1000;
-    m.userData.base = s.off ? 0.22 : 1;
-    m.userData.size = disc;
-    grp.add(m);
-    grp.userData.meshes.push(m);
+    const dir = two
+      ? leanDir(i < 6 ? i * 60 : RING2_SLOTS[i - 6][0], i >= 6)
+      : new V3(Math.sin(a), Math.cos(a), 0);
+    const orb = spellOrb(data, dir, TWO_RINGS ? RING2_DISC : 1);
+    grp.userData.meshes.push(orb);
+    grp.add(orb);
   });
-  grp.userData.lines = [];
-  if (two) {
-    // slots 6 and up: the second ring
-    RING2_SLOTS.forEach(([deg, name]) => {
-      const m = new THREE.Mesh(
-        geo,
-        basic(0xffffff, {
-          map: slotTexture("dot", name, RING2_COLOR),
-          transparent: true,
-          depthTest: false,
-          depthWrite: false,
-          opacity: 0,
-        }),
-      );
-      m.userData.dir = leanDir(deg, true);
-      m.position.copy(m.userData.dir).multiplyScalar(SLOT_R);
-      m.userData.dir.normalize();
-      m.renderOrder = 1000;
-      m.userData.base = 1;
-      m.userData.size = disc;
-      grp.add(m);
-      grp.userData.meshes.push(m);
-    });
-    for (const toward of [false, true]) {
-      const line = new THREE.Mesh(
-        ringLineGeo,
-        basic(toward ? RING2_COLOR : 0xffdc9a, {
-          transparent: true,
-          opacity: 0,
-          depthTest: false,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        }),
-      );
-      line.rotation.y = toward ? -Math.PI / 4 : Math.PI / 4;
-      line.scale.set(RING2_WIDE, RING2_TALL, 1);
-      line.renderOrder = 999;
-      grp.add(line);
-      grp.userData.lines.push(line);
-    }
-  }
+  grp.userData.links = connectOrbs(grp.userData.meshes, two);
+  grp.add(grp.userData.links);
   grp.position.copy(cast.anchor);
   scene.add(grp);
   cast.ring = grp;
@@ -311,13 +249,12 @@ function updateCast(dt) {
     slot = nearestSlot(local);
   }
   const vis = alwaysRings ? 1 : THREE.MathUtils.clamp((clockT - r.userData.born - RING_DELAY) / 0.12, 0, 1);
+  const hover = d > 0.015 ? slot : -1;
   r.userData.meshes.forEach((m, i) => {
-    if (!m) return;
-    m.material.opacity = m.userData.base * vis;
-    m.scale.setScalar((i === slot && d > 0.025 ? 1.28 : 1) * m.userData.size);
+    if (m) m.userData.animate(clockT, vis, i === hover ? 1 : 0);
   });
-  r.userData.guide.material.opacity = 0.92 * vis;
-  for (const l of r.userData.lines) l.material.opacity = 0.8 * vis;
+  r.userData.guide.material.opacity = cast.level === "done" ? 0 : vis;
+  r.userData.links.userData.update(vis, hover);
   if (d > SELECT_R && cast.lock <= 0 && cast.level !== "done") pick(slot, hp);
   if (hp.distanceTo(cast.lastEmit) > 0.012) {
     burst(hp, curColor(), 2, 0.08, 0.7, 0, 0.15);
@@ -392,10 +329,7 @@ function makeCtx(src) {
 }
 function endCast() {
   cast.active = false;
-  if (cast.ring) {
-    scene.remove(cast.ring);
-    cast.ring = null;
-  }
+  removeRing();
   laser.visible = false;
   reticle.visible = false;
   labelT = 2.6;
@@ -419,6 +353,7 @@ function endCast() {
   const note = mod.fn(c) || "";
   if (cast.verbs.length === 1) playVerbVisual(cast.verbs[cast.verbs.length - 1], c);
   sndCast(cast.verbs, c.point);
+  wakeGarden(c.point);
   flash(c.point, curColor());
   glow(c.point, curColor(), 1.6);
   glow(hp, curColor(), 0.5, 0.25);

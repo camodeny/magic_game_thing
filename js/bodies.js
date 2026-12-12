@@ -278,101 +278,126 @@ function shove(b, v) {
   b.av.set(rand(-spin, spin), rand(-spin, spin), rand(-spin, spin));
   b.flash = 0.3;
 }
-function makeCrate(s = 0.6, col = 0xb5793f) {
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.BoxGeometry(s, s, s), toon(col)));
-  const band = new THREE.Mesh(new THREE.BoxGeometry(s * 1.02, s * 0.16, s * 1.02), toon(0x6b4423));
-  g.add(band);
-  return g;
+// Painted tea chests, striped crocks, and bell-shaped training owls.
+function gardenPaint(kind) {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 256;
+  const g = c.getContext("2d");
+  function circle(x, y, r, fill) {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = kind === "owl" ? "#424077" : kind === "pot" ? "#39b3a6" : "#b15654";
+  g.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = "rgba(255,244,191,.06)";
+    g.fillRect(rand(0, 512), rand(0, 256), rand(1, 14), rand(1, 3));
+  }
+  if (kind === "owl") {
+    for (const d of [-1, 1]) {
+      const x = 256 + d * 37;
+      circle(x, 128, 47, "#ffe7bc");
+      circle(x, 126, 26, "#362142");
+      circle(x - 6, 115, 7, "white");
+      circle(x + d * 21, 161, 9, "#ff8a83");
+    }
+    g.fillStyle = "#ffb13f";
+    g.beginPath();
+    g.moveTo(244, 146);
+    g.lineTo(268, 146);
+    g.lineTo(256, 173);
+    g.fill();
+  } else {
+    for (const y of [19, 235]) {
+      g.fillStyle = "#703759";
+      g.fillRect(0, y - 11, 512, 22);
+      g.fillStyle = "#ffd483";
+      g.fillRect(0, y - 2, 512, 4);
+      for (let i = 0; i < 16; i++) circle(16 + i * 32, y, 7, "#ffe9b0");
+    }
+    for (let i = 0; i < 4; i++) {
+      g.save();
+      g.translate(64 + i * 128, 128);
+      g.scale(1, kind === "pot" ? 1.5 : 1);
+      for (let j = 0; j < 5; j++) {
+        g.rotate(Math.PI * 0.4);
+        circle(0, 22, 13, "#ffda98");
+      }
+      circle(0, 0, 13, "#e76257");
+      g.restore();
+    }
+  }
+  return new THREE.CanvasTexture(c);
+}
+const owlFace = gardenPaint("owl"),
+  porcelain = gardenPaint("pot"),
+  chestPattern = gardenPaint("chest");
+function makeCrate(s = 0.6, col = 0xffe2cf) {
+  const group = new THREE.Group();
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), toon(col));
+  lid.material.map = chestPattern;
+  group.add(lid);
+  const ribbon = new THREE.Mesh(new THREE.BoxGeometry(s * 0.15, s * 1.02, s * 1.015), toon(0xffca76));
+  group.add(ribbon);
+  return group;
 }
 function makeBarrel() {
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.8, 12), toon(0x8a5a33)));
-  for (const y of [-0.25, 0.25]) {
-    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.06, 12), toon(0x55595e));
-    r.position.y = y;
-    g.add(r);
-  }
-  return g;
+  const group = new THREE.Group();
+  const profile = [
+    [0, -0.4],
+    [0.21, -0.4],
+    [0.29, -0.22],
+    [0.29, 0.06],
+    [0.24, 0.2],
+    [0.16, 0.28],
+    [0.18, 0.36],
+    [0.17, 0.4],
+    [0, 0.4],
+  ];
+  const pot = new THREE.Mesh(
+    new THREE.LatheGeometry(
+      profile.map(([x, y]) => new THREE.Vector2(x, y)),
+      16,
+    ),
+    toon(0xffffff),
+  );
+  pot.material.map = porcelain;
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.055, 16), toon(0xffb04d));
+  lid.position.y = 0.37;
+  group.add(pot, lid);
+  return group;
 }
-// Wrapped practice effigies. The colours, stitched borders and grain are
-// painted once and shared by all the dummies.
-function wrapTexture(mask) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 256;
-  const g = canvas.getContext("2d");
-  g.fillStyle = mask ? "#533a30" : "#af793d";
-  g.fillRect(0, 0, 512, 256);
-  for (let i = 0; i < 1100; i++) {
-    g.fillStyle = i % 2 ? "#f9d29335" : "#32162420";
-    g.fillRect(rand(0, 512), rand(-60, 255), rand(1, 4), rand(12, 98));
-  }
-  if (mask) {
-    g.fillStyle = "#ffdf9f";
-    g.beginPath();
-    g.moveTo(164, 57);
-    g.lineTo(256, 84);
-    g.lineTo(348, 57);
-    g.lineTo(315, 158);
-    g.lineTo(256, 206);
-    g.lineTo(197, 158);
-    g.fill();
-    for (const side of [-1, 1]) {
-      g.fillStyle = "#1e2532";
-      g.beginPath();
-      g.ellipse(256 + side * 36, 130, 23, 12, -side * 0.38, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = "#eb6e32";
-      g.fillRect(252 + side * 36, 122, 8, 15);
-    }
-  } else {
-    for (const y of [10, 205]) {
-      g.fillStyle = "#263444";
-      g.fillRect(0, y, 35 * 16, 38);
-      g.fillStyle = "#f3c76b";
-      for (let i = 0; i < 32; i++) {
-        g.save();
-        g.translate(i * 16, y + 19);
-        g.rotate(Math.PI / 4);
-        g.fillRect(-4, -4, 8, 8);
-        g.restore();
-      }
-    }
-  }
-  return new THREE.CanvasTexture(canvas);
-}
-const practiceMask = wrapTexture(true),
-  practiceTunic = wrapTexture(false);
 function makeDummy() {
   const g = new THREE.Group();
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 8), toon(0x7a5232));
-  post.position.y = -0.5;
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.75, 10), toon(0xffffff, 0.08));
-  torso.material.map = practiceTunic;
-  torso.position.y = 0.15;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), toon(0xffffff, 0.1));
-  head.material.map = practiceMask;
+  function add(geo, material, x, y, z) {
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  }
+  add(new THREE.CylinderGeometry(0.062, 0.078, 0.78, 8), toon(0x883f53), 0, -0.46, 0);
+  const body = add(gardenForms.ball, toon(0x55448a), 0, 0.145, 0);
+  body.scale.set(0.256, 0.374, 0.222);
+  const head = add(gardenForms.ball, basic(0xffffff, { map: owlFace }), 0, 0.56, 0);
+  head.scale.set(0.295, 0.263, 0.231);
   head.rotation.y = -Math.PI / 2;
-  head.position.y = 0.7;
-  const tgt = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20), toon(0xe33a28));
-  tgt.position.set(0, 0.2, 0.235);
-  const rim = new THREE.Mesh(new THREE.RingGeometry(0.113, 0.14, 24), toon(0xffde8e));
-  rim.position.set(0, 0.2, 0.237);
-  const bull = new THREE.Mesh(new THREE.CircleGeometry(0.043, 20), toon(0xf3dfaa));
-  bull.position.set(0, 0.2, 0.239);
-  const seam = new THREE.Mesh(new THREE.TorusGeometry(0.164, 0.058, 6, 18), toon(0xd32d23));
-  seam.rotation.x = Math.PI / 2;
-  seam.position.y = 0.506;
-  const scarf = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.29, 0.023), toon(0xbb271f));
-  scarf.rotation.z = -0.24;
-  scarf.position.set(-0.162, 0.385, 0.179);
-  g.add(scarf);
-  const armGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.65, 7),
-    arms = new THREE.Mesh(armGeo, toon(0x795638));
-  arms.rotation.z = Math.PI / 2;
-  arms.position.y = 0.32;
-  g.add(post, torso, head, arms, seam, rim, tgt, bull);
+  for (const side of [-1, 1]) {
+    const ear = add(gardenForms.gem, toon(0x865e9c), side * 0.196, 0.745, 0);
+    ear.scale.set(0.091, 0.148, 0.079);
+    ear.rotation.z = -side * 0.5;
+    const wing = add(gardenForms.ball, toon(0x8463b4), side * 0.246, 0.159, 0);
+    wing.scale.set(0.086, 0.211, 0.12);
+    wing.rotation.z = side * 0.24;
+  }
+  const scarf = add(new THREE.TorusGeometry(0.216, 0.045, 6, 18), toon(0xf6556b), 0, 0.353, 0);
+  scarf.rotation.x = Math.PI / 2;
+  add(new THREE.CircleGeometry(0.155, 28), basic(0xffd38a), 0, 0.135, 0.226);
+  add(new THREE.CircleGeometry(0.122, 28), basic(0xc64465), 0, 0.135, 0.23);
+  const target = add(gardenForms.gem, basic(0xffefae), 0, 0.135, 0.235);
+  target.scale.set(0.065, 0.097, 0.024);
   return g;
 }
 function makeOrb() {

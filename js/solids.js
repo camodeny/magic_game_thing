@@ -84,8 +84,58 @@ const stoneMat = toon(0xa9a39a);
   stoneMat.map = new THREE.CanvasTexture(c);
 }
 {
-  // the high ledge
-  const m = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), stoneMat);
+  // The lantern house keeps the ledge's three-metre collision box and flat roof.
+  const facade = document.createElement("canvas");
+  facade.width = facade.height = 512;
+  const g = facade.getContext("2d");
+  g.fillStyle = "#6a3755";
+  g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 16; i++) {
+    g.fillStyle = i % 2 ? "#98525e" : "#a75c65";
+    g.fillRect(i * 32 + 1, 0, 30, 512);
+  }
+  for (const y of [52, 92, 465]) {
+    g.fillStyle = "#49274d";
+    g.fillRect(0, y, 512, 23);
+    g.fillStyle = "#ce8462";
+    g.fillRect(0, y, 512, 5);
+  }
+  for (const x of [0, 470]) {
+    g.fillStyle = "#513051";
+    g.fillRect(x, 0, 42, 512);
+    g.fillStyle = "#ffc46d";
+    g.fillRect(x, 81, 42, 12);
+    g.fillRect(x, 438, 42, 12);
+  }
+  for (const x of [151, 361]) {
+    g.shadowColor = "#ff9547";
+    g.shadowBlur = 50;
+    g.fillStyle = "#ffda84";
+    g.beginPath();
+    g.roundRect(x - 69, 157, 138, 200, [69, 69, 8, 8]);
+    g.fill();
+    g.shadowBlur = 0;
+    g.lineWidth = 14;
+    g.strokeStyle = "#492843";
+    g.stroke();
+    g.fillStyle = "#773848";
+    g.fillRect(x - 5, 155, 10, 201);
+    g.fillRect(x - 70, 235, 140, 10);
+    g.fillStyle = "#432344";
+    g.fillRect(x - 84, 351, 168, 26);
+    for (let j = 0; j < 42; j++) {
+      g.fillStyle = ["#448a81", "#2b6166", "#ff99a2", "#fec277"][j % 4];
+      g.beginPath();
+      g.arc(x + rand(-68, 68), rand(326, 352), rand(5, 13), 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  const walls = basic(0xffffff, { map: new THREE.CanvasTexture(facade) });
+  const roof = toon(0x624672);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), [walls, walls, roof, roof, walls, walls]);
+  const cornice = new THREE.Mesh(new THREE.BoxGeometry(3.24, 0.22, 3.24), roof);
+  cornice.position.y = 1.38;
+  m.add(cornice);
   m.position.set(LEDGE.x, 1.5, LEDGE.z);
   scene.add(shade(m));
   rayTargets.push(m);
