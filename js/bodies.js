@@ -295,23 +295,79 @@ function makeBarrel() {
   }
   return g;
 }
+// Wrapped practice effigies. The colours, stitched borders and grain are
+// painted once and shared by all the dummies.
+function wrapTexture(mask) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 256;
+  const g = canvas.getContext("2d");
+  g.fillStyle = mask ? "#533a30" : "#af793d";
+  g.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 1100; i++) {
+    g.fillStyle = i % 2 ? "#f9d29335" : "#32162420";
+    g.fillRect(rand(0, 512), rand(-60, 255), rand(1, 4), rand(12, 98));
+  }
+  if (mask) {
+    g.fillStyle = "#ffdf9f";
+    g.beginPath();
+    g.moveTo(164, 57);
+    g.lineTo(256, 84);
+    g.lineTo(348, 57);
+    g.lineTo(315, 158);
+    g.lineTo(256, 206);
+    g.lineTo(197, 158);
+    g.fill();
+    for (const side of [-1, 1]) {
+      g.fillStyle = "#1e2532";
+      g.beginPath();
+      g.ellipse(256 + side * 36, 130, 23, 12, -side * 0.38, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "#eb6e32";
+      g.fillRect(252 + side * 36, 122, 8, 15);
+    }
+  } else {
+    for (const y of [10, 205]) {
+      g.fillStyle = "#263444";
+      g.fillRect(0, y, 35 * 16, 38);
+      g.fillStyle = "#f3c76b";
+      for (let i = 0; i < 32; i++) {
+        g.save();
+        g.translate(i * 16, y + 19);
+        g.rotate(Math.PI / 4);
+        g.fillRect(-4, -4, 8, 8);
+        g.restore();
+      }
+    }
+  }
+  return new THREE.CanvasTexture(canvas);
+}
+const practiceMask = wrapTexture(true),
+  practiceTunic = wrapTexture(false);
 function makeDummy() {
   const g = new THREE.Group();
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 8), toon(0x7a5232));
   post.position.y = -0.5;
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.75, 10), toon(0xe2bf6a));
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.75, 10), toon(0xffffff, 0.08));
+  torso.material.map = practiceTunic;
   torso.position.y = 0.15;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), toon(0xf0d9a0));
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), toon(0xffffff, 0.1));
+  head.material.map = practiceMask;
+  head.rotation.y = -Math.PI / 2;
   head.position.y = 0.7;
-  const tgt = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20), toon(0xd8433b));
+  const tgt = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20), toon(0xe33a28));
   tgt.position.set(0, 0.2, 0.235);
-  const rim = new THREE.Mesh(new THREE.RingGeometry(0.115, 0.14, 24), toon(0x674c37));
+  const rim = new THREE.Mesh(new THREE.RingGeometry(0.113, 0.14, 24), toon(0xffde8e));
   rim.position.set(0, 0.2, 0.237);
   const bull = new THREE.Mesh(new THREE.CircleGeometry(0.043, 20), toon(0xf3dfaa));
   bull.position.set(0, 0.2, 0.239);
-  const seam = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.012, 5, 18), toon(0xa98954));
+  const seam = new THREE.Mesh(new THREE.TorusGeometry(0.164, 0.058, 6, 18), toon(0xd32d23));
   seam.rotation.x = Math.PI / 2;
-  seam.position.y = 0.38;
+  seam.position.y = 0.506;
+  const scarf = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.29, 0.023), toon(0xbb271f));
+  scarf.rotation.z = -0.24;
+  scarf.position.set(-0.162, 0.385, 0.179);
+  g.add(scarf);
   const armGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.65, 7),
     arms = new THREE.Mesh(armGeo, toon(0x795638));
   arms.rotation.z = Math.PI / 2;

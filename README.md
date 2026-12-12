@@ -17,10 +17,11 @@ There is no build step. `index.html` loads three.js r128 from a CDN, imports and
 | `js/config.js`     | Verbs and colours, ring layout, practice-yard layout                      |
 | `js/atmosphere.js` | Shared daylight palette, sun direction, sky shading for the sky and lake  |
 | `js/render.js`     | Renderer, scene, sun and shadows, toon shading                            |
-| `js/sky.js`        | Sky dome, sun disc, clouds                                                |
+| `js/sky.js`        | Daylight sky and drifting painted clouds                                  |
 | `js/terrain.js`    | Terrain height function, ground mesh, height sampling                     |
 | `js/physics.js`    | Rapier world, terrain heightfield, player collider, stepping, ray queries |
 | `js/landmarks.js`  | Lake and shore, observatory, gateway arch, plaza, stepping stones         |
+| `js/sanctuary.js`  | Floating ruins, waterfall, flock and yard pennants                        |
 | `js/vegetation.js` | Wind, grass, trees, boulders, flowers, per-frame scenery update           |
 | `js/solids.js`     | Solids to stand on (box colliders that follow their meshes), the ledge    |
 | `js/effects.js`    | Particles and timed effects                                               |

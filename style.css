@@ -31,8 +31,8 @@ canvas {
   overflow: auto;
   display: flex;
   background:
-    linear-gradient(90deg, #070d20f5, #0a1126d9 24%, #0b102634 60%, transparent),
-    linear-gradient(transparent 55%, #080c2080);
+    linear-gradient(90deg, #052028e6, #0a2027b8 24%, #132a3010 55%, transparent),
+    linear-gradient(transparent 55%, #09241970);
 }
 .panel {
   margin: auto 0 auto 8vw;
@@ -51,7 +51,7 @@ h1 {
   letter-spacing: 0.035em;
   text-transform: uppercase;
   margin: 20px -30px 48px;
-  text-shadow: 0 4px 28px #080815;
+  text-shadow: 0 4px 28px #081812;
 }
 .actions {
   display: grid;
@@ -71,8 +71,8 @@ summary {
   font: inherit;
 }
 button {
-  border: 1px solid #efd09188;
-  background: #0b1428cc;
+  border: 1px solid #ffefb999;
+  background: #0c2629cf;
   padding: 11px 16px;
 }
 .actions button,
@@ -83,12 +83,12 @@ summary {
 }
 .actions button {
   padding: 17px;
-  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
+  clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 18px 100%, 0 50%);
 }
 .actions button:not([hidden]):first-child,
 #vr[hidden] + button {
-  color: #241a1b;
-  background: linear-gradient(100deg, #d5a76a, #ffe7ae, #deac6a);
+  color: #12312b;
+  background: linear-gradient(100deg, #c3ab69, #fff4c2, #ddc782);
   box-shadow: inset 0 0 0 4px #ffe9bd77;
 }
 button:hover,

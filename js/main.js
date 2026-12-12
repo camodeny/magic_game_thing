@@ -1,5 +1,14 @@
 // Page buttons and the frame loop.
 // ---------- UI
+// The title looks out over the meadow. The player and XR rig never move.
+const vista = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.05, 700);
+vista.position.set(0, 1.03, -14);
+function frameVista() {
+  const narrow = Math.max(0, 1 - vista.aspect);
+  vista.rotation.set(0.11 + narrow * 0.17, -narrow * 0.52, 0, "YXZ");
+  vista.updateProjectionMatrix();
+}
+frameVista();
 const launch = $("launch");
 function showMenu(open) {
   launch.hidden = !open;
@@ -75,6 +84,8 @@ $("forget").addEventListener("click", () => {
 });
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
+  vista.aspect = camera.aspect;
+  frameVista();
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
@@ -142,5 +153,5 @@ renderer.setAnimationLoop(() => {
     toastT -= dt;
     if (toastT <= 0) toast.style.opacity = 0;
   }
-  renderer.render(scene, camera);
+  renderer.render(scene, !launch.hidden && !renderer.xr.isPresenting ? vista : camera);
 });
