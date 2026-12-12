@@ -116,23 +116,24 @@ const streamVertex = `
   }
   v*=1.+.08*surge;
   light*=.94+.25*surge;
-  // Unbound threads flutter and drift. Keep part of each silhouette in
-  // the current so a player can still recognise the resting spells.
-  float drift=time*.92+seed*5.;
-  float loose=(1.-focus)*(.23+.12*sin(drift));
-  float lane=thread?side:floor(h*4.)-1.5;
-  float bend=sin(k*tau*2.+drift*2.+lane);
-  vec3 wisp=vec3((k-.5)*1.85,.34*bend+.25*lane,.45*cos(k*tau+drift+lane));
-  wisp.xy=mat2(cos(drift),sin(drift),-sin(drift),cos(drift))*wisp.xy;
-  v=mix(v,wisp,loose*(thread?.48:.79));
-  v+=loose*vec3(.34*sin(drift),.33*cos(drift*1.3),.36*sin(drift*.88));
-  float gather=smoothstep(.03+.19*position.x,.9+.1*position.x,focus);
-  v=mix(v,charm(destination),gather);
+  // Two springy loops carry the loose sparks. The charm only resolves
+  // when the hand approaches, and unwinds along the same paths on retreat.
+  float drift=time*1.63+seed*5.;
+  float lane=thread?side:(h-.5)*2.;
+  float theta=a+.43*lane+drift*.73;
+  float radius=.62+.13*sin(3.*theta+drift)+.09*cos(2.*theta-drift*1.6);
+  float squash=.19*sin(drift*1.72);
+  vec3 wisp=vec3(cos(theta)*(1.+squash),sin(theta)*(1.-squash),.46*sin(2.*theta+drift))*radius;
+  wisp+=lane*vec3(.14*sin(3.*theta-drift),.15*cos(theta+drift),.24);
+  wisp+=vec3(.16*sin(drift),.17*cos(drift*1.3),.16*sin(drift*.88));
+  float gather=smoothstep(.03+.19*k,.9+.1*k,focus);
+  float loose=thread?1.:(h<.44?.31:.72);
+  v=mix(mix(v,wisp,loose),charm(destination),gather);
   vec4 mv=modelViewMatrix*vec4(v*.035,1.);
   gl_Position=projectionMatrix*mv;
   gl_PointSize=clamp((thread?3.4:1.5+hot*2.6+focus)*disc*projectionMatrix[1][1]*.36/-mv.z,1.15,14.);
-  if(thread){light=.095+.03*surge;hot=.09;}
-  light*=.42-.26*gather;
+  if(thread){light=.23+.04*surge;hot=.09;}
+  light*=.69-.56*gather;
  }`;
 const streamFragment = `
  uniform vec3 tint;uniform float visibility;
@@ -236,7 +237,7 @@ function spellOrb(data, dir, disc) {
     const turn = 0.29 * Math.sin(t * 1.8 + dir.y);
     stream.rotation.y = turn * (0.47 + 0.53 * target);
     solid.rotation.copy(stream.rotation);
-    solid.visible = !data.off;
+    solid.visible = !data.off && target > 0.48;
     const opacity = vis * (data.off ? 0.17 : 1);
     root.visible = opacity > 0.001;
     uniforms.visibility.value = opacity;
