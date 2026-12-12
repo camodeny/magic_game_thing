@@ -50,7 +50,9 @@ for (let i = 0; i < flurryCount; i++) {
   flecks.push([rand(-15, 15), rand(0, 10), rand(-23, 8), rand(0.3, 1.1)]);
   flurry.setColorAt(i, new THREE.Color([0xff9ab4, 0xffd2c4, 0xffefe1][i % 3]));
 }
+flurry.frustumCulled = false;
 scene.add(flurry);
+const wrap = (n, center) => n - 32 * Math.floor((n - center + 16) / 32);
 const pollen = new THREE.Points(
   new THREE.BufferGeometry().setAttribute(
     "position",
@@ -79,7 +81,10 @@ function updateScenery(dt) {
   sun.target.position.copy(player.position);
   sun.position.copy(player.position).add(daylight.sunOffset);
   const energy = Math.max(0, 1 - wishAge / 3);
+  updateGlades(t, observerPos, energy, view);
   hares.forEach(({ hare, home, eyes, ears, s }, i) => {
+    hare.visible = home.distanceToSquared(observerPos) < 28 * 28;
+    if (!hare.visible) return;
     const a = t * 1.57 + i * 2.4,
       k = Math.min(0.72, 3 / Math.max(0.1, home.distanceTo(wishPoint))) * Math.sin(Math.PI * energy);
     hare.position.copy(home).lerp(wishPoint, k);
@@ -98,7 +103,12 @@ function updateScenery(dt) {
     const [x, y, z, v] = flecks[i],
       a = t * v + i,
       o = orchardObject;
-    o.position.set(x + 1.84 * Math.sin(a * 0.7), (y + 10 - ((t * v) % 10)) % 10, z + Math.cos(a));
+    // Wrap around the viewer so petals drift through the outer gardens too.
+    o.position.set(
+      wrap(x + 1.84 * Math.sin(a * 0.7), observerPos.x),
+      ((y + 10 - ((t * v) % 10)) % 10) + player.position.y,
+      wrap(z + Math.cos(a), observerPos.z),
+    );
     if (energy > 0) {
       const d = o.position.distanceTo(wishPoint);
       if (d < 5) o.position.y += Math.sin(Math.PI * energy) * (5 - d) * 0.63;
@@ -112,7 +122,12 @@ function updateScenery(dt) {
   const pos = pollen.geometry.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const [x, y, z] = flecks[i % flurryCount];
-    pos.setXYZ(i, x + Math.cos(t + i), y * 0.5 + Math.sin(t * 0.8 + i) * 0.28, z + Math.sin(i + t * 0.5));
+    pos.setXYZ(
+      i,
+      x + Math.cos(t + i) + player.position.x,
+      y * 0.5 + Math.sin(t * 0.8 + i) * 0.28 + player.position.y,
+      z + Math.sin(i + t * 0.5) + player.position.z,
+    );
   }
   pos.needsUpdate = true;
   lightCloud.material.opacity = 0.66 + 0.08 * Math.sin(t * 2);

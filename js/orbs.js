@@ -10,7 +10,7 @@ const currentMath = `
  }
  float pulseAt(float u,float t){return beat(u*.5-t*.57);}
 `;
-// Each spell is a moving volume of light. No solid surface is drawn.
+// Captions only appear as the hand approaches a spell.
 const orbCaption = new THREE.PlaneGeometry(SLOT_SIZE * 1.48, SLOT_SIZE * 0.36);
 const orbHalo = new THREE.PlaneGeometry(SLOT_SIZE * 1.66, SLOT_SIZE * 1.66);
 const orbNames = new Map();
@@ -53,6 +53,7 @@ const streamVertex = `
  uniform int form,variant;
  uniform float phase;
  uniform vec3 tangent;
+ attribute vec3 destination;
  varying float light,hot;
  const float tau=6.283185;
  void main(){
@@ -171,10 +172,23 @@ const streamVertex = `
   }
   v*=1.+.08*surge;
   light*=.94+.25*surge;
+  // Unbound threads flutter and drift. Keep part of each silhouette in
+  // the current so a player can still recognise the resting spells.
+  float drift=time*.92+seed*5.;
+  float loose=(1.-focus)*(.59+.24*sin(drift));
+  float lane=thread?side:floor(h*4.)-1.5;
+  float bend=sin(k*tau*2.+drift*2.+lane);
+  vec3 wisp=vec3((k-.5)*1.85,.34*bend+.25*lane,.45*cos(k*tau+drift+lane));
+  wisp.xy=mat2(cos(drift),sin(drift),-sin(drift),cos(drift))*wisp.xy;
+  v=mix(v,wisp,loose*(thread?.48:.79));
+  v+=loose*vec3(.34*sin(drift),.33*cos(drift*1.3),.36*sin(drift*.88));
+  float gather=smoothstep(.03+.19*position.x,.9+.1*position.x,focus);
+  v=mix(v,destination,gather);
   vec4 mv=modelViewMatrix*vec4(v*.035,1.);
   gl_Position=projectionMatrix*mv;
   gl_PointSize=clamp((thread?3.4:1.5+hot*2.6+focus)*disc*projectionMatrix[1][1]*.36/-mv.z,1.15,14.);
   if(thread){light=.24+.065*surge;hot=.09;}
+  light*=1.-.72*gather;
  }`;
 const streamFragment = `
  uniform vec3 tint;uniform float visibility;
@@ -230,8 +244,20 @@ function spellOrb(data, dir, disc) {
     disc: { value: disc },
     seed: { value: dir.x + 2 * dir.y },
   };
+  const relic = spellRelic(data.label, form, uniforms.variant.value);
+  const solid = new THREE.Mesh(
+    relic.shell,
+    new THREE.ShaderMaterial({
+      ...overlay,
+      uniforms,
+      vertexShader: relicVertex,
+      fragmentShader: relicFragment,
+    }),
+  );
+  solid.renderOrder = 1000;
+  root.add(solid);
   const stream = new THREE.Points(
-    dustGeometry,
+    relic.dust,
     new THREE.ShaderMaterial({
       ...overlay,
       uniforms,
@@ -257,14 +283,21 @@ function spellOrb(data, dir, disc) {
   caption.position.y = -0.044;
   caption.renderOrder = 1002;
   root.add(caption);
-  let target = 0;
+  let target = 0,
+    lastTime = clockT;
   root.userData.animate = (t, vis, focus) => {
-    target += (focus - target) * 0.42;
+    const dt = Math.min(0.06, t - lastTime);
+    lastTime = t;
+    target = THREE.MathUtils.clamp(target + ((focus ? 1 : -1) * dt) / 0.29, 0, 1);
+    const turn = 0.29 * Math.sin(t * 1.8 + dir.y);
+    stream.rotation.y = turn * target;
+    solid.rotation.copy(stream.rotation);
+    solid.visible = target > 0.49;
     const opacity = vis * (data.off ? 0.17 : 1);
     root.visible = opacity > 0.001;
     uniforms.visibility.value = opacity;
     uniforms.focus.value = target;
-    root.scale.setScalar(disc * (1 + target * 0.21));
+    root.scale.setScalar(disc * (1 + target * 0.32));
     halo.material.opacity = opacity * (0.52 + 0.1 * Math.sin(t * 3 + form) + target * 0.22);
     caption.visible = target > 0.04;
     caption.material.opacity = opacity * target;

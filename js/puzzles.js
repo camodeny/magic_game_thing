@@ -53,7 +53,7 @@ function recordHeavy() {
 const RUN = { x0: 8.4, x1: 12.6, bayX: 14.8, half: 1.1, wall: 0.4 }; // the lane runs along +x at z = 0
 const LODE_START = { x: 9.2, z: 0 },
   POST = { x: 15.7, z: 0 };
-const ironMat = toon(0x3d4148);
+const ironMat = toon(0x48416a);
 const runeGlow = basic(0x83e4e7, { transparent: true, opacity: 0.35, depthWrite: false });
 const RUN_WAYS = [
   { key: "magnet", name: "Magnetism", hint: "Bind" },
@@ -61,8 +61,13 @@ const RUN_WAYS = [
   { key: "well", name: "Gravity", hint: "Force + Bind + Shape" },
 ];
 const runFound = new Set();
+const runEnamel = toon(0x315074),
+  runGold = toon(0xf6ae60, 0.13);
 function runWall(x0, x1, z0, z1, h) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, h, z1 - z0), stoneMat);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, h, z1 - z0), runEnamel);
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 + 0.01, 0.045, z1 - z0 + 0.01), runGold);
+  trim.position.y = h / 2 - 0.03;
+  m.add(trim);
   m.position.set((x0 + x1) / 2, h / 2, (z0 + z1) / 2);
   scene.add(shade(m));
   rayTargets.push(m);
@@ -96,7 +101,7 @@ scene.add(bayRune);
 const runPost = (() => {
   const g = new THREE.Group();
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.6, 10), ironMat);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), ironMat);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), basic(0x90ffed));
   cap.position.y = 0.85;
   g.add(shaft, cap);
   g.position.set(POST.x, 0.8, POST.z);
@@ -125,7 +130,7 @@ const runTablet = (() => {
   c.height = 480;
   const tex = new THREE.CanvasTexture(c);
   const face = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.9), basic(0xffffff, { map: tex }));
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(1.32, 1.02, 0.12), stoneMat);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(1.32, 1.02, 0.12), runGold);
   const g = new THREE.Group();
   face.position.z = 0.065;
   g.add(slab, face);
@@ -137,9 +142,9 @@ const runTablet = (() => {
 })();
 function drawRunTablet() {
   const g = runTablet.g;
-  g.fillStyle = "#e8e2d2";
+  g.fillStyle = "#362444";
   g.fillRect(0, 0, 640, 480);
-  g.fillStyle = "#3b3a36";
+  g.fillStyle = "#ffedae";
   g.textAlign = "center";
   g.font = "700 46px Georgia,serif";
   g.fillText("The Lodestone Run", 320, 70);
@@ -151,12 +156,12 @@ function drawRunTablet() {
     const y = 245 + i * 72,
       got = runFound.has(w.key);
     g.textAlign = "left";
-    g.fillStyle = got ? "#2f7a4a" : "#8a8476";
+    g.fillStyle = got ? "#83ffdc" : "#e7caef";
     g.font = "600 34px Georgia,serif";
     g.fillText(got ? "✓" : "○", 70, y);
     g.fillText(got ? w.name : "? ? ?", 120, y);
     g.font = "italic 24px Georgia,serif";
-    g.fillStyle = "#8a8476";
+    g.fillStyle = "#e7caef";
     g.textAlign = "right";
     if (!got) g.fillText(w.hint, 580, y);
   });

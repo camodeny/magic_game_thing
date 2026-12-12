@@ -6,6 +6,8 @@ const gardenForms = {
   stem: new THREE.CylinderGeometry(1, 1, 1, 3, 1, true),
   tuft: new THREE.SphereGeometry(1, 10, 7),
   ball: new THREE.SphereGeometry(1, 12, 8),
+  pearl: new THREE.SphereGeometry(1, 8, 5),
+  cap: new THREE.CylinderGeometry(0.38, 1, 1, 12),
   bud: new THREE.IcosahedronGeometry(1, 0),
   post: new THREE.CylinderGeometry(1, 1, 1, 10),
 
@@ -22,7 +24,7 @@ function ornament(shape, tint, x, y, z, w, h = w, d = w, rx = 0, ry = 0, rz = 0,
   orchardObject.updateMatrix();
   orchardGroups.get(key).items.push([orchardObject.matrix.clone(), new THREE.Color(tint)]);
 }
-function buildOrchard() {
+function buildOrchard(parent = scene) {
   for (const { geo, lit, items } of orchardGroups.values()) {
     const mesh = new THREE.InstancedMesh(geo, lit ? basic(0xffffff) : toon(0xffffff, 0.105), items.length);
     items.forEach(([matrix, color], i) => {
@@ -33,7 +35,7 @@ function buildOrchard() {
       mesh.material = basic(0xffffff, { map: blossomPaint() });
     }
     mesh.receiveShadow = !lit;
-    scene.add(mesh);
+    parent.add(mesh);
   }
   orchardGroups.clear();
 }
@@ -238,5 +240,5 @@ for (const side of [-1, 1]) {
   ornament("gem", 0xffcf64, a.x, 3.62, a.z, 0.13, 0.33, 0.13, 0, 0, 0, true);
   strand(a, new V3(side * 10, 4.2, -15.5), 1.28, 7);
 }
-strand(new V3(-10, 3.8, -15.5), new V3(2, 4.91, -21), 1.42, 11);
+strand(new V3(-10, 4.8, -15.5), new V3(2, 6.25, -21), 0.83, 11);
 strand(new V3(7.2, 4.33, -21), new V3(14, 3.7, -12), 1.65, 8);
