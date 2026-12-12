@@ -3,30 +3,6 @@
 const districts = [];
 const gladeGold = 0xf5ac5d,
   bark = 0x733550;
-const gladeGrass = new THREE.BufferGeometry();
-gladeGrass.setAttribute(
-  "position",
-  new THREE.Float32BufferAttribute(
-    [
-      -0.09, 0, 0, 0.01, 0, 0, -0.18, 0.29, 0.08, -0.03, 0, 0, 0.065, 0, 0, 0.095, 0.45, 0.1, 0.03, 0, 0,
-      0.15, 0, 0, 0.25, 0.28, 0.02,
-    ],
-    3,
-  ),
-);
-const tuftMat = basic(0xffffff, { side: THREE.DoubleSide });
-tuftMat.onBeforeCompile = (sh) => {
-  sh.uniforms.clock = gardenTime;
-  sh.vertexShader =
-    "uniform float clock;\n" +
-    sh.vertexShader.replace(
-      "#include <begin_vertex>",
-      `
-   vec3 transformed=position;
-   transformed.x+=position.y*position.y*.44*sin(clock*1.9+instanceMatrix[3].x+instanceMatrix[3].z*.52);
-  `,
-    );
-};
 function makeGlade(site, id) {
   const { x, z, dx, dz, tint } = site;
   const yaw = -site.angle;
@@ -239,7 +215,7 @@ function makeGlade(site, id) {
     lightCloud.material,
   );
   district.add(lights);
-  const clumps = new THREE.InstancedMesh(gladeGrass, tuftMat, LOWEND ? 5800 : 11000);
+  const clumps = new THREE.InstancedMesh(meadow.geo, meadow.mat, LOWEND ? 5800 : 11000);
   const o = new THREE.Object3D(),
     col = new THREE.Color(),
     top = new THREE.Color(tint);
