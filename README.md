@@ -2,7 +2,7 @@
 
 Rune Rings: a WebXR prototype of a radial "verb" magic system for VR.
 
-Hold the trigger and drag your hand into a rune to pick a verb (Force, Bind, Shape, Reveal, Create, Break), drag again to pick its form, or drag down into **Chain** to add another verb (up to three). Pause to see the currents. Reach partway toward a spell to see its name and watch the sparks form a solid object. Pull back to let it dissolve. Release to cast; your other hand aims. Combos are hidden: some fizzle, and blank stone slabs in the garden show recipes when hit with Reveal.
+Hold the trigger and drag your hand into a rune to pick a verb (Force, Bind, Shape, Reveal, Create, Break), drag again to pick its form, or drag down into **Chain** to add another verb (up to three). Pause to see the currents. Reach partway toward a spell to see its name and watch its animated charm gather light. Pull back to let the sparks drift away. Release to cast; your other hand aims. Combos are hidden: some fizzle, and blank stone slabs in the garden show recipes when hit with Reveal.
 
 Play it at https://camodeny.github.io/magic_game_thing/ in the Quest browser and press **Enter VR**. On desktop, select **Enter garden** to play with a mouse. Use **Menu** or **Esc** to return to the launch screen. **Controls & settings** includes the casting guide, sound, ring visibility, and garden reset.
 
@@ -34,7 +34,7 @@ There is no build step. `index.html` loads three.js r128 from a CDN, imports and
 | `js/puzzles.js`    | Puzzle areas (the Lodestone Run), heavy and fixed bodies                  |
 | `js/input.js`      | Tether and grapple, controllers, mouse and keyboard                       |
 | `js/relics.js`     | Procedural spell models and particle targets                              |
-| `js/orbs.js`       | Spell particle shaders and flowing electrical connections                 |
+| `js/orbs.js`       | Spell particle shaders and flowing aurora ribbons                         |
 | `js/casting.js`    | The rune rings and casting flow                                           |
 | `js/main.js`       | Page buttons and the frame loop                                           |
 

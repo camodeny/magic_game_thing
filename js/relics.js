@@ -5,6 +5,7 @@ function spellRelic(name, form, variant) {
   const id = name || "unknown";
   if (relicCache.has(id)) return relicCache.get(id);
   const vertices = [],
+    seams = [],
     point = new V3(),
     part = new THREE.Object3D();
   const { brick, gem, ball } = gardenForms;
@@ -16,6 +17,7 @@ function spellRelic(name, form, variant) {
     const attr = geo.attributes.position;
     for (let i = 0; i < (geo.index || attr).count; i++) {
       point.fromBufferAttribute(attr, geo.index ? geo.index.getX(i) : i).applyMatrix4(part.matrix);
+      seams.push(-rz);
       vertices.push(point.x, point.y, point.z);
     }
   }
@@ -63,38 +65,55 @@ function spellRelic(name, form, variant) {
         -i * 0.34,
       );
   } else if (form === 3) {
-    const path = new THREE.CatmullRomCurve3(
-      [new V3(-0.94, 0, 0), new V3(0, 0.46, 0), new V3(0.94, 0, 0), new V3(0, -0.46, 0)],
-      true,
-    );
-    append(new THREE.TubeGeometry(path, 40, 0.057, 5, true), 0, 0, 0, 1, 1, 1);
-    append(ball, 0, 0, 0.04, 0.25, 0.25, 0.25);
-  } else if (form === 4) {
     for (const s of [-1, 1]) {
       append(ball, s * 0.42, 0.28, 0, 0.32, 0.61, 0.079, 0.17, -s * 0.34, -s * 0.78);
       append(ball, s * 0.34, -0.29, 0, 0.25, 0.41, 0.07, 0, -s * 0.3, s * 0.56);
     }
     append(gem, 0, 0, 0, 0.082, 0.56, 0.104);
+    for (const side of [-1, 1]) {
+      append(ball, side * 0.14, 0.54, 0.07, 0.021, 0.25, 0.022, 0, 0, -side * 0.54);
+      append(ball, side * 0.27, 0.75, 0.07, 0.055, 0.055, 0.055);
+    }
+  } else if (form === 4) {
+    for (let i = 0; i < 7; i++) {
+      const a = (i * Math.PI * 2) / 7;
+      append(ball, 0.51 * Math.sin(a), 0.51 * Math.cos(a), 0, 0.226, 0.424, 0.146, 0, 0, -a);
+    }
+    append(ball, 0, 0, 0.16, 0.31, 0.31, 0.22);
   } else if (form === 5) {
-    for (let i = 0; i < 9; i++) {
-      const a = i * 2.4,
-        r = i ? 0.59 : 0;
+    // Five individual points separate along their radial seams.
+    for (let i = 0; i < 5; i++) {
+      const a = (i * Math.PI * 2) / 5;
+      const tip = new THREE.Shape();
+      tip.moveTo(0, 0.02);
+      tip.lineTo(-0.255, 0.35);
+      tip.quadraticCurveTo(-0.14, 0.41, -0.04, 0.85);
+      tip.quadraticCurveTo(0, 0.98, 0.04, 0.85);
+      tip.lineTo(0.255, 0.35);
+      tip.closePath();
       append(
-        gem,
-        r * Math.sin(a),
-        r * Math.cos(a),
-        0.21 * Math.sin(3 * a),
-        i ? 0.114 : 0.25,
-        i ? 0.28 : 0.39,
-        0.16,
-        0.3,
-        a,
-        -a + 0.28,
+        new THREE.ExtrudeGeometry(tip, {
+          depth: 0.1,
+          bevelThickness: 0.04,
+          bevelSize: 0.015,
+          bevelSegments: 2,
+          curveSegments: 4,
+        }),
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        -a,
       );
     }
   } else append(gem, 0, 0, 0, 0.375, 0.64, 0.38);
   const shell = new THREE.BufferGeometry();
   shell.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  shell.setAttribute("seam", new THREE.Float32BufferAttribute(seams, 1));
   shell.computeVertexNormals();
   const attr = shell.attributes.position,
     a = new V3(),
@@ -113,6 +132,7 @@ function spellRelic(name, form, variant) {
     sums.push(total);
   }
   const dust = dustGeometry.clone(),
+    angles = [],
     dest = [];
   for (let i = 0; i < dust.attributes.position.count; i++) {
     const area = Math.random() * total;
@@ -134,26 +154,66 @@ function spellRelic(name, form, variant) {
       .multiplyScalar(1 - u)
       .addScaledVector(b, u * (1 - v))
       .addScaledVector(c, u * v);
+    angles.push(seams[k]);
     dest.push(point.x, point.y, point.z);
   }
+  dust.setAttribute("seam", new THREE.Float32BufferAttribute(angles, 1));
   dust.setAttribute("destination", new THREE.Float32BufferAttribute(dest, 3));
   const relic = { shell, dust };
   relicCache.set(id, relic);
   return relic;
 }
+// Shared motion keeps the sparks attached as each miniature moves.
+const charmMotion = `
+ attribute float seam;
+ uniform int form,variant;
+ uniform float time,seed,focus;
+ vec3 charm(vec3 v){
+   float t=time+seed;
+   if(variant==0){
+     if(form==0){
+       v.x+=.24*v.y+.18*sin(5.*v.y+t*4.)*max(0.,.25-v.y);
+     }else if(form==1){
+       float twist=.43*sin(t*2.+v.x*3.);
+       v.yz=mat2(cos(twist),sin(twist),-sin(twist),cos(twist))*v.yz;
+     }else if(form==2){
+       v.y*=.92+.15*sin(t*2.+v.x*5.);
+       v.x*=1.+.13*cos(t*1.8);
+     }else if(form==3){
+       float flap=.49+.48*sin(t*4.6);
+       v.z+=abs(v.x)*sin(flap);
+       v.x*=cos(flap);
+     }else if(form==4){
+       float bloom=.5+.5*sin(t*1.95);
+       v.z+=bloom*dot(v.xy,v.xy)*.64;
+       v.xy*=1.-bloom*.26;
+     }else if(form==5){
+       float a=seam;
+       v.xy+=vec2(sin(a),cos(a))*.31*pow(.5+.5*sin(t*2.9),3.);
+     }
+   }
+   v.y+=.076*sin(t*2.);
+   return v;
+ }`;
 const relicVertex = `
- varying vec3 norm;
+ ${charmMotion}
+ varying vec3 norm,local;
  void main(){
    norm=normalize(normalMatrix*normal);
-   gl_Position=projectionMatrix*modelViewMatrix*vec4(position*.035,1.);
+   local=position;
+   gl_Position=projectionMatrix*modelViewMatrix*vec4(charm(position)*.035,1.);
  }`;
 const relicFragment = `
- varying vec3 norm;
+ varying vec3 norm,local;
  uniform vec3 tint;
+ uniform int form,variant;
  uniform float focus,visibility;
  void main(){
    float lit=dot(normalize(norm),normalize(vec3(-.4,.8,.48)))*.5+.5;
    float edge=pow(1.-abs(norm.z),2.);
-   vec3 color=tint*(.32+.64*lit)+vec3(.83,.92,1.)*(pow(lit,6.)*.74+edge*.4);
-   gl_FragColor=vec4(color,visibility*smoothstep(.49,.98,focus)*.89);
+   vec3 base=tint;
+   if(form==4 && variant==0)base=local.z>.15?vec3(1.,.73,.2):mix(tint,vec3(1.,.64,.84),smoothstep(.32,.8,length(local.xy)));
+   if(form==3 && variant==0)base=mix(tint,vec3(1.,.58,.79),smoothstep(.1,.75,abs(local.x)));
+   vec3 color=mix(base*.72,base,lit)+vec3(1.,.91,.68)*(.39*pow(lit,5.)+.36*edge);
+   gl_FragColor=vec4(color,visibility*(.68+.29*focus));
  }`;
