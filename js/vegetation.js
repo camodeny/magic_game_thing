@@ -137,31 +137,72 @@ for (let i = 0; i < 27; i++) {
     }
   scene.add(m);
 }
-// A clump of three blades moves as one in the wind.
-{
-  const v = [],
-    colors = [];
-  for (let i = 0; i < 3; i++) {
-    const d = i - 1;
-    v.push(d * 0.07 - 0.055, 0, 0, d * 0.07 + 0.055, 0, 0, d * 0.22, 0.29 + 0.11 * (i % 2), 0.08);
-    colors.push(0.23, 0.43, 0.62, 0.23, 0.43, 0.62, 1, 1, 1);
+// Paint curved leaves on a shared cutout so even the headset can draw
+// rounded tips without tessellating every leaf.
+const meadow = (() => {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 192;
+  const ctx = canvas.getContext("2d");
+  ctx.lineCap = "round";
+  for (const [root, tip, height, width] of [
+    [72, 14, 103, 9],
+    [96, 56, 144, 8],
+    [108, 91, 115, 10],
+    [128, 154, 177, 9],
+    [143, 195, 126, 8],
+    [159, 240, 94, 10],
+    [110, 35, 74, 11],
+    [134, 129, 111, 9],
+    [155, 199, 72, 10],
+  ]) {
+    const paint = ctx.createLinearGradient(0, 192, 0, 192 - height);
+    paint.addColorStop(0, "#588596");
+    paint.addColorStop(0.68, "#c1d5cb");
+    paint.addColorStop(1, "#ffffeb");
+    ctx.strokeStyle = paint;
+    for (let i = 0; i < 20; i++) {
+      const point = (t) => [root + (tip - root) * t * t, 192 - height * t * (1.45 - 0.45 * t)];
+      ctx.beginPath();
+      ctx.moveTo(...point(i / 20));
+      ctx.lineTo(...point((i + 1) / 20));
+      ctx.lineWidth = width * (1.32 - 0.86 * Math.pow(i / 20, 3));
+      ctx.stroke();
+    }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
-  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-  const mat = basic(0xffffff, { side: THREE.DoubleSide, vertexColors: true });
+  const map = new THREE.CanvasTexture(canvas);
+  map.premultiplyAlpha = true;
+  const mat = basic(0xffffff, { map, alphaTest: 0.38, side: THREE.DoubleSide });
+  const geo = new THREE.PlaneGeometry(0.61, 0.38, 1, 2).translate(0, 0.19, 0);
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.time = gardenTime;
+    // Restore the edge colour after filtering transparent texels in distant tufts.
+    sh.fragmentShader = sh.fragmentShader.replace(
+      "#include <map_fragment>",
+      "#include <map_fragment>\ndiffuseColor.rgb /= max(.38,diffuseColor.a);",
+    );
     sh.vertexShader =
       "uniform float time;\n" +
       sh.vertexShader.replace(
-        "#include <begin_vertex>",
+        "#include <project_vertex>",
         `
-    vec3 transformed=position;
-    float gust=sin(time*1.7-instanceMatrix[3].x*.53-instanceMatrix[3].z*.67);
-    transformed.x+=position.y*position.y*(.52+gust*.8);`,
+     vec4 meadowPos=instanceMatrix*vec4(transformed,1.);
+     vec2 root=instanceMatrix[3].xz;
+     float wave=sin(time*1.7-dot(root,vec2(.83,.51)));
+     float ripple=sin(time*3.4+dot(root,vec2(-1.52,.83)));
+     float bend=.25+.47*wave+.12*ripple;
+     float flex=position.y*position.y*instanceMatrix[1].y;
+     meadowPos.xz+=flex*vec2(bend,bend*.38+.13*ripple);
+     meadowPos.y-=flex*bend*bend*.28;
+     vec4 mvPosition=modelViewMatrix*meadowPos;
+     gl_Position=projectionMatrix*mvPosition;
+   `,
       );
   };
+  return { geo, mat };
+})();
+{
+  const { geo, mat } = meadow;
   const n = LOWEND ? 27000 : 49000,
     grass = new THREE.InstancedMesh(geo, mat, n),
     o = new THREE.Object3D(),
