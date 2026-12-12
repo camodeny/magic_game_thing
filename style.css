@@ -31,27 +31,23 @@ canvas {
   overflow: auto;
   display: flex;
   background:
-    linear-gradient(90deg, #052028e6, #0a2027b8 24%, #132a3010 55%, transparent),
-    linear-gradient(transparent 55%, #09241970);
+    linear-gradient(90deg, #170f36cb, #25174a94 23%, transparent 52%, transparent),
+    linear-gradient(transparent 55%, #180e3644);
 }
 .panel {
-  margin: auto 0 auto 8vw;
-  width: clamp(300px, 27vw, 440px);
+  margin: auto 0 auto 7vw;
+  width: clamp(300px, 29vw, 440px);
   text-align: center;
   padding: 36px 0;
 }
-.crest {
-  width: 85%;
-  color: var(--gold);
-}
 h1 {
-  font:
-    normal clamp(86px, min(8vw, 14vh), 135px)/0.88 Georgia,
-    serif;
-  letter-spacing: 0.035em;
-  text-transform: uppercase;
-  margin: 20px -30px 48px;
-  text-shadow: 0 4px 28px #081812;
+  margin: 0 -8% 32px;
+}
+h1 img {
+  display: block;
+  width: 100%;
+  max-height: 38vh;
+  filter: drop-shadow(0 4px 0 #69395d) drop-shadow(0 5px 14px #231037a3);
 }
 .actions {
   display: grid;
@@ -72,24 +68,45 @@ summary {
 }
 button {
   border: 1px solid #ffefb999;
-  background: #0c2629cf;
+  background: #2c1c49df;
+  border-radius: 28px;
   padding: 11px 16px;
 }
 .actions button,
 summary {
-  font: 600 14px/1.4 system-ui;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
+  font:
+    bold 17px/1.4 Georgia,
+    serif;
+  letter-spacing: 0.08em;
 }
 .actions button {
-  padding: 17px;
-  clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 18px 100%, 0 50%);
+  padding: 13px 28px;
+  position: relative;
+  transition: transform 0.18s;
+}
+.actions button:hover {
+  transform: translateY(-2px);
+}
+.actions button::before,
+.actions button::after {
+  content: "✦";
+  position: absolute;
+  left: 22px;
+  opacity: 0.8;
+}
+.actions button::after {
+  left: auto;
+  right: 22px;
 }
 .actions button:not([hidden]):first-child,
 #vr[hidden] + button {
-  color: #12312b;
-  background: linear-gradient(100deg, #c3ab69, #fff4c2, #ddc782);
-  box-shadow: inset 0 0 0 4px #ffe9bd77;
+  color: #51244d;
+  background: linear-gradient(#fff2bc, #ffb581);
+  border: 2px solid #ffecbf;
+  box-shadow:
+    0 4px 0 #aa5260,
+    0 8px 28px #40124388,
+    inset 0 0 0 3px #dc8e6566;
 }
 button:hover,
 summary:hover {
@@ -108,6 +125,9 @@ label,
 }
 .mode {
   min-height: 62px;
+  margin-top: 8px;
+  font-weight: 500;
+  text-shadow: 0 2px 6px #25103c;
 }
 input {
   width: 20px;
@@ -118,7 +138,7 @@ summary {
   color: var(--gold);
   padding: 12px;
   list-style: none;
-  font-size: 12px;
+  font-size: 15px;
 }
 summary::after {
   content: "  +";
@@ -127,7 +147,9 @@ details[open] summary::after {
   content: "  −";
 }
 details[open] {
-  background: #091020ed;
+  background: #221739f5;
+  border: 1px solid #e9b56a88;
+  border-radius: 32px;
   padding: 16px;
   line-height: 1.55;
   font-size: 14px;
@@ -135,7 +157,7 @@ details[open] {
 .panel:has(details[open]) {
   margin-block: auto;
 }
-.panel:has(details[open]) :is(.crest, h1, .actions, .mode) {
+.panel:has(details[open]) :is(h1, .actions, .mode) {
   display: none;
 }
 ul {
@@ -193,18 +215,47 @@ kbd {
     width: min(90%, 340px);
   }
   h1 {
-    font-size: clamp(60px, 20vw, 92px);
+    margin-inline: 0;
   }
 }
 @media (max-height: 570px) {
-  .crest {
-    display: none;
+  h1 img {
+    max-height: 25vh;
   }
   h1 {
-    font-size: 52px;
     margin: 0 0 22px;
   }
   .panel {
     padding: 16px 0;
   }
+}
+.mode input {
+  appearance: none;
+  width: 41px;
+  height: 23px;
+  border-radius: 14px;
+  border: 1px solid #ffdfa0;
+  background: #251b42;
+  position: relative;
+}
+.mode input::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #ffe4ac;
+  transition: transform 0.2s;
+}
+.mode input:checked {
+  background: #b9476a;
+}
+.mode input:checked::before {
+  transform: translateX(18px);
+}
+#toast {
+  background: #2a163cf0;
+  border-radius: 30px;
 }

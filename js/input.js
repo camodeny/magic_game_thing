@@ -207,6 +207,7 @@ function desktopMove(dt) {
 function summonBook() {
   const cp = camera.getWorldPosition(new V3()),
     f = camForwardFlat();
+  book.mesh.scale.setScalar(1);
   book.mesh.position.copy(cp).addScaledVector(f, 0.95);
   book.mesh.position.y = cp.y - 0.1;
   book.mesh.lookAt(cp.x, book.mesh.position.y, cp.z);
@@ -229,5 +230,5 @@ function resetYard() {
   yaw = 0;
   pitch = 0;
   placeBook();
-  showMsg("Yard reset", "#ffffff");
+  showMsg("Garden reset", "#ffffff");
 }

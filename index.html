@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Rune Rings</title>
     <meta name="claude:viewport-fit-sides" content="cover" />
-    <link rel="stylesheet" href="style.css?v=highlands" />
+    <link rel="stylesheet" href="style.css?v=orchard" />
   </head>
   <body>
     <div id="stage"></div>
@@ -13,20 +13,10 @@
     <button id="menu" hidden>☰ &nbsp; Menu</button>
     <main id="launch">
       <div class="panel">
-        <svg class="crest" viewBox="-150 -34 300 68" fill="none" stroke="currentColor" aria-hidden="true">
-          <path d="M-145 0h110M145 0H35M-69 -3h28M69 -3H41" />
-          <circle r="24" />
-          <ellipse rx="12" ry="30" transform="rotate(48)" />
-          <ellipse rx="12" ry="30" transform="rotate(-48)" />
-          <path
-            fill="currentColor"
-            d="M0 -18L4 -4L13 0L4 4L0 18L-4 4L-13 0L-4 -4Z M-35 0l5 -3v6z M35 0l-5 -3v6z"
-          />
-        </svg>
-        <h1>Rune<br />Rings</h1>
+        <h1><img src="title.svg" alt="Rune Rings" /></h1>
         <div class="actions">
           <button id="vr" disabled>Checking VR…</button>
-          <button id="desktop" disabled>Enter yard</button>
+          <button id="desktop" disabled>Enter garden</button>
         </div>
         <label class="mode"><input type="checkbox" id="tworings" /> Two-ring test</label>
         <details id="controls">
@@ -40,10 +30,10 @@
               to three.
             </li>
             <li>Release to cast. Your other hand aims.</li>
-            <li>Quick flicks never show the rings. Pause and they fade in.</li>
+            <li>Pause to see the currents. Reach toward a spell to see its name.</li>
             <li>
-              Left stick moves, right stick snap-turns. <b>A</b> resets the yard, <b>B</b>/<b>Y</b> brings the
-              spellbook to you, <b>X</b> keeps rings always visible.
+              Left stick moves, right stick snap-turns. <b>A</b> resets the garden, <b>B</b>/<b>Y</b> brings
+              the spellbook to you, <b>X</b> keeps rings always visible.
             </li>
           </ul>
           <h3>Casting on desktop</h3>
@@ -57,9 +47,9 @@
           <div class="row">
             <label><input type="checkbox" id="always" /> Always show rings</label>
             <label><input type="checkbox" id="sound" checked /> Sound</label>
-            <button id="reset">Reset yard</button><button id="forget">Forget discovered spells</button>
+            <button id="reset">Reset garden</button><button id="forget">Forget discovered spells</button>
           </div>
-          <p class="note">Combos are hidden. Try Reveal on the blank stone slabs around the yard.</p>
+          <p class="note">Combos are hidden. Try Reveal on the blank stone slabs around the garden.</p>
         </details>
       </div>
     </main>
@@ -77,9 +67,9 @@
         "sky",
         "terrain",
         "physics",
-        "landmarks",
+        "orchard",
         "vegetation",
-        "sanctuary",
+        "spirits",
         "solids",
         "effects",
         "audio",
@@ -89,6 +79,7 @@
         "properties",
         "puzzles",
         "input",
+        "orbs",
         "casting",
         "main",
       ];
