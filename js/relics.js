@@ -215,5 +215,5 @@ const relicFragment = `
    if(form==4 && variant==0)base=local.z>.15?vec3(1.,.73,.2):mix(tint,vec3(1.,.64,.84),smoothstep(.32,.8,length(local.xy)));
    if(form==3 && variant==0)base=mix(tint,vec3(1.,.58,.79),smoothstep(.1,.75,abs(local.x)));
    vec3 color=mix(base*.72,base,lit)+vec3(1.,.91,.68)*(.39*pow(lit,5.)+.36*edge);
-   gl_FragColor=vec4(color,visibility*(.68+.29*focus));
+   gl_FragColor=vec4(color,visibility*.97*smoothstep(.48,.98,focus));
  }`;
