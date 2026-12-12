@@ -5,53 +5,64 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Rune Rings</title>
     <meta name="claude:viewport-fit-sides" content="cover" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=twilight" />
   </head>
   <body>
     <div id="stage"></div>
     <div id="cross"></div>
-    <div class="card">
-      <details open>
-        <summary>Rune Rings</summary>
-        <p>V1 prototype of the radial verb magic system. Every spell here is a placeholder.</p>
-        <div class="row">
-          <button id="vr" class="primary" disabled>Checking VR…</button>
-          <button id="reset">Reset yard</button>
-          <label><input type="checkbox" id="tworings" /> Two-ring test</label>
+    <button id="menu" hidden>☰ &nbsp; Menu</button>
+    <main id="launch">
+      <div class="panel">
+        <svg class="crest" viewBox="-150 -34 300 68" fill="none" stroke="currentColor" aria-hidden="true">
+          <path d="M-145 0h110M145 0H35M-69 -3h28M69 -3H41" />
+          <circle r="24" />
+          <ellipse rx="12" ry="30" transform="rotate(48)" />
+          <ellipse rx="12" ry="30" transform="rotate(-48)" />
+          <path
+            fill="currentColor"
+            d="M0 -18L4 -4L13 0L4 4L0 18L-4 4L-13 0L-4 -4Z M-35 0l5 -3v6z M35 0l-5 -3v6z"
+          />
+        </svg>
+        <h1>Rune<br />Rings</h1>
+        <div class="actions">
+          <button id="vr" disabled>Checking VR…</button>
+          <button id="desktop" disabled>Enter yard</button>
         </div>
-        <p id="vrnote" class="note" hidden>
-          VR isn't available in this browser. Open this page in the Quest browser to play in VR.
-        </p>
-        <h3>Casting in VR</h3>
-        <ul>
-          <li>Hold the trigger and drag your hand into a rune to pick a verb.</li>
-          <li>
-            Drag again to pick a form, or drag down into <b>Chain</b> to add another verb. You can chain up to
-            three.
-          </li>
-          <li>Release to cast. Your other hand aims.</li>
-          <li>Quick flicks never show the rings. Pause and they fade in.</li>
-          <li>
-            Left stick moves, right stick snap-turns. <b>A</b> resets the yard, <b>B</b>/<b>Y</b> brings the
-            spellbook to you, <b>X</b> keeps rings always visible.
-          </li>
-        </ul>
-        <h3>Casting on desktop</h3>
-        <ul>
-          <li>Hold the left mouse button and drag through the rings. Release to cast at the crosshair.</li>
-          <li>
-            Right-drag or the arrow keys look around. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move,
-            <kbd>B</kbd> brings the book to you, <kbd>R</kbd> resets.
-          </li>
-        </ul>
-        <div class="row">
-          <label><input type="checkbox" id="always" /> Always show rings</label>
-          <label><input type="checkbox" id="sound" checked /> Sound</label>
-          <button id="forget">Forget discovered spells</button>
-        </div>
-        <p class="note">Combos are hidden. Try Reveal on the blank stone slabs around the yard.</p>
-      </details>
-    </div>
+        <label class="mode"><input type="checkbox" id="tworings" /> Two-ring test</label>
+        <details id="controls">
+          <summary>Controls &amp; settings</summary>
+          <p id="vrnote" hidden>Open in the Quest browser to play in VR.</p>
+          <h3>Casting in VR</h3>
+          <ul>
+            <li>Hold the trigger and drag your hand into a rune to pick a verb.</li>
+            <li>
+              Drag again to pick a form, or drag down into <b>Chain</b> to add another verb. You can chain up
+              to three.
+            </li>
+            <li>Release to cast. Your other hand aims.</li>
+            <li>Quick flicks never show the rings. Pause and they fade in.</li>
+            <li>
+              Left stick moves, right stick snap-turns. <b>A</b> resets the yard, <b>B</b>/<b>Y</b> brings the
+              spellbook to you, <b>X</b> keeps rings always visible.
+            </li>
+          </ul>
+          <h3>Casting on desktop</h3>
+          <ul>
+            <li>Hold the left mouse button and drag through the rings. Release to cast at the crosshair.</li>
+            <li>
+              Right-drag or the arrow keys look around. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move,
+              <kbd>B</kbd> brings the book to you, <kbd>R</kbd> resets.
+            </li>
+          </ul>
+          <div class="row">
+            <label><input type="checkbox" id="always" /> Always show rings</label>
+            <label><input type="checkbox" id="sound" checked /> Sound</label>
+            <button id="reset">Reset yard</button><button id="forget">Forget discovered spells</button>
+          </div>
+          <p class="note">Combos are hidden. Try Reveal on the blank stone slabs around the yard.</p>
+        </details>
+      </div>
+    </main>
     <div id="toast" style="opacity: 0"></div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>

@@ -90,21 +90,48 @@ function slotTexture(glyph, label, color) {
   const c = document.createElement("canvas");
   c.width = c.height = 256;
   const g = c.getContext("2d");
+  const enamel = g.createRadialGradient(128, 82, 0, 128, 128, 118);
+  enamel.addColorStop(0, "#25304a");
+  enamel.addColorStop(1, "#080c1c");
   g.beginPath();
-  g.arc(128, 128, 118, 0, Math.PI * 2);
-  g.fillStyle = "rgba(14,18,36,0.84)";
+  g.arc(128, 128, 111, 0, Math.PI * 2);
+  g.fillStyle = enamel;
+  g.shadowColor = color;
+  g.shadowBlur = 14;
   g.fill();
-  g.lineWidth = 9;
   g.strokeStyle = color;
+  g.lineWidth = 5;
   g.stroke();
+  g.shadowBlur = 0;
+  g.strokeStyle = "#f6d297";
+  g.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    g.save();
+    g.translate(128, 128);
+    g.rotate((i * Math.PI) / 2);
+    g.beginPath();
+    g.arc(0, 0, 102, 0.08, Math.PI / 2 - 0.08);
+    g.stroke();
+    g.fillStyle = "#ffe4a3";
+    g.beginPath();
+    g.moveTo(94, 0);
+    g.lineTo(110, -7);
+    g.lineTo(126, 0);
+    g.lineTo(110, 7);
+    g.fill();
+    g.restore();
+  }
+  g.shadowColor = color;
+  g.shadowBlur = 11;
+  drawGlyph(g, glyph, 128, label ? 97 : 128, label ? 79 : 110, color);
+  g.shadowBlur = 0;
   if (label) {
-    drawGlyph(g, glyph, 128, 100, 92, color);
-    g.fillStyle = "#fff";
-    g.font = "600 36px system-ui,sans-serif";
+    g.fillStyle = "#fff6e0";
+    g.font = "600 37px system-ui,sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText(label, 128, 190, 220);
-  } else drawGlyph(g, glyph, 128, 128, 120, color);
+    g.fillText(label, 128, 168, 176);
+  }
   const t = new THREE.CanvasTexture(c);
   t.anisotropy = 4;
   texCache.set(k, t);
@@ -165,18 +192,24 @@ function drawBook() {
   const g = book.g,
     W = 1024;
   g.clearRect(0, 0, W, 1384);
-  g.fillStyle = "#f3e8cf";
+  const cover = g.createLinearGradient(0, 0, W, 1384);
+  cover.addColorStop(0, "#263451");
+  cover.addColorStop(0.6, "#10172b");
+  cover.addColorStop(1, "#1b2340");
+  g.fillStyle = cover;
   g.fillRect(0, 0, W, 1384);
-  g.strokeStyle = "#8a6a3a";
+  g.strokeStyle = "#c9a56b";
   g.lineWidth = 10;
   g.strokeRect(10, 10, W - 20, 1364);
-  g.fillStyle = "#3a2a14";
+  g.lineWidth = 2;
+  g.strokeRect(24, 24, W - 48, 1336);
+  g.fillStyle = "#ffdda1";
   g.font = "700 56px Georgia,serif";
   g.textAlign = "left";
   g.textBaseline = "alphabetic";
   g.fillText("Spellbook", 50, 90);
   g.font = "500 28px system-ui,sans-serif";
-  g.fillStyle = "#6b5634";
+  g.fillStyle = "#d9deef";
   g.textAlign = "right";
   g.fillText(`${ORDER.filter((k) => discovered.has(k)).length} of ${ORDER.length} found`, W - 50, 88);
   g.textAlign = "left";
@@ -192,7 +225,7 @@ function drawBook() {
     const y = 135 + i * rowH,
       sp = SPELLS[k],
       vs = k.split("+");
-    g.strokeStyle = "rgba(90,70,40,.18)";
+    g.strokeStyle = "rgba(248,212,151,.3)";
     g.lineWidth = 2;
     g.beginPath();
     g.moveTo(40, y + rowH - 4);
@@ -205,13 +238,15 @@ function drawBook() {
       g.arc(cx, cy, glyphR, 0, Math.PI * 2);
       g.fillStyle = "#1c1f33";
       g.fill();
+      g.strokeStyle = VC[v];
+      g.stroke();
       drawGlyph(g, v, cx, cy, glyphR * 1.3, VC[v]);
     });
-    g.fillStyle = "#2b2010";
+    g.fillStyle = "#fff1cd";
     g.font = `700 ${titlePx}px system-ui,sans-serif`;
     g.fillText(sp.name, 250, y + Math.min(30, rowH * 0.45));
     g.font = `400 ${subPx}px system-ui,sans-serif`;
-    g.fillStyle = "#6b5634";
+    g.fillStyle = "#d9deef";
     g.fillText(
       (vs.length > 1 ? vs.join(" + ") + " · " : "") + sp.mods.map((m) => m.name).join(", "),
       250,
@@ -220,18 +255,18 @@ function drawBook() {
     );
   });
   if (unknown) {
-    g.fillStyle = "#897958";
+    g.fillStyle = "#e4c68e";
     g.font = "600 32px system-ui,sans-serif";
     g.fillText(`${unknown} undiscovered`, 55, 135 + known.length * rowH + 35);
   }
-  g.fillStyle = "#3a2a14";
+  g.fillStyle = "#f4e6cb";
   g.font = "600 35px system-ui,sans-serif";
   [
     "Hold trigger: drag to a rune, then its form.",
     "Release to cast. Use the other hand to aim.",
     "Chain adds verbs. Swing and trigger to throw.",
     "A reset · B/Y book · X show rings",
-  ].forEach((s, i) => g.fillText(s, 50, 1215 + i * 43, W - 100));
+  ].forEach((s, i) => g.fillText(s, 50, 1205 + i * 43, W - 100));
   book.tex.needsUpdate = true;
 }
 

@@ -178,6 +178,7 @@ cv.addEventListener("pointerup", (e) => {
   if (e.button === 0 && cast.active && cast.hand === "mouse") endCast();
 });
 addEventListener("keydown", (e) => {
+  if (!$("launch").hidden) return;
   if (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
   keys.add(e.key.toLowerCase());
   if (e.key === "r" || e.key === "R") resetYard();

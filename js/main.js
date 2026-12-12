@@ -1,5 +1,19 @@
 // Page buttons and the frame loop.
 // ---------- UI
+const launch = $("launch");
+function showMenu(open) {
+  launch.hidden = !open;
+  $("menu").hidden = open;
+  $("controls").open = false;
+  keys.clear();
+  if (!open) document.activeElement.blur();
+}
+$("desktop").disabled = false;
+$("desktop").onclick = () => showMenu(false);
+$("menu").onclick = () => showMenu(true);
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !cast.active && !renderer.xr.isPresenting) showMenu(launch.hidden);
+});
 const vrBtn = $("vr");
 (async () => {
   let ok = false;
@@ -9,7 +23,9 @@ const vrBtn = $("vr");
     ok = false;
   }
   vrBtn.disabled = !ok;
-  vrBtn.textContent = ok ? "Enter VR" : "VR not available here";
+  vrBtn.hidden = !ok;
+  vrBtn.textContent = "Enter VR";
+  if (ok) $("desktop").textContent = "Play on screen";
   $("vrnote").hidden = ok;
 })();
 vrBtn.addEventListener("click", async () => {
@@ -19,9 +35,11 @@ vrBtn.addEventListener("click", async () => {
       optionalFeatures: ["local-floor", "bounded-floor", "hand-tracking"],
     });
     await renderer.xr.setSession(s);
+    showMenu(false);
     s.addEventListener("end", () => {
       camera.position.set(0, 1.6, 0);
       camera.rotation.set(pitch, 0, 0);
+      showMenu(true);
     });
   } catch (e) {
     showMsg("Could not start VR", "#ffffff", String(e.message || e));
@@ -97,7 +115,7 @@ renderer.setAnimationLoop(() => {
   pollPads(dt);
   desktopMove(dt);
   updatePlayer(dt);
-  $("cross").style.display = renderer.xr.isPresenting ? "none" : "block";
+  $("cross").style.display = renderer.xr.isPresenting || !launch.hidden ? "none" : "block";
   if (cast.active) updateCast(dt);
   updateBodies(dt);
   updateProps(dt);
