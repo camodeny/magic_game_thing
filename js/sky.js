@@ -1,19 +1,22 @@
 // The sky follows the viewer so the stars stay at infinity in stereo.
+const tideLight = { value: 0 };
 const heavens = new THREE.Group();
 scene.add(heavens);
 {
   const mat = new THREE.ShaderMaterial({
+    uniforms: { tide: tideLight },
     side: THREE.BackSide,
     depthWrite: false,
     vertexShader: `varying vec3 ray;
       void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec3 ray;
+    fragmentShader: `varying vec3 ray;uniform float tide;
     void main(){
       vec3 d=normalize(ray);
       float h=d.y+.023*sin(9.*d.x+4.*d.y);
       vec3 col=mix(vec3(1.,.74,.55),vec3(.89,.45,.64),smoothstep(-.02,.16,h));
       col=mix(col,vec3(.28,.26,.61),smoothstep(.09,.42,h));
       col=mix(col,vec3(.045,.085,.265),smoothstep(.29,.78,h));
+      col=mix(col, mix(vec3(.35,.14,.51),vec3(.014,.032,.147),smoothstep(.0,.52,h)),tide);
       vec3 moon=normalize(vec3(-.095,.49,-1.));
       float r=distance(d,moon);
       float bite=distance(d,normalize(moon+vec3(.052,.066,0.)));

@@ -218,6 +218,7 @@ function toggleRings() {
   showMsg(alwaysRings ? "Rings always visible" : "Rings appear when you pause", "#ffffff");
 }
 function resetYard() {
+  tide.stop();
   for (const b of bodies) {
     if (b.home) resetBody(b);
     else killBody(b);

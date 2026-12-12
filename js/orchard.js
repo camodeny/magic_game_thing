@@ -24,6 +24,8 @@ function ornament(shape, tint, x, y, z, w, h = w, d = w, rx = 0, ry = 0, rz = 0,
   orchardObject.updateMatrix();
   orchardGroups.get(key).items.push([orchardObject.matrix.clone(), new THREE.Color(tint)]);
 }
+// Check decorative scenery only on a sky cast, outside the per-frame aim ray.
+const skyBlockers = [];
 function buildOrchard(parent = scene) {
   for (const { geo, lit, items } of orchardGroups.values()) {
     const mesh = new THREE.InstancedMesh(geo, lit ? basic(0xffffff) : toon(0xffffff, 0.105), items.length);
@@ -36,6 +38,7 @@ function buildOrchard(parent = scene) {
     }
     mesh.receiveShadow = !lit;
     parent.add(mesh);
+    if (geo !== gardenForms.stem && geo !== gardenForms.bud) skyBlockers.push(mesh);
   }
   orchardGroups.clear();
 }
@@ -172,7 +175,9 @@ wishingTree(19, -6, 0.62, 4);
   const mat = toon(0xffffff, 0.07);
   mat.vertexColors = true;
   mat.side = THREE.DoubleSide;
-  scene.add(shade(new THREE.Mesh(g, mat)));
+  const woodMesh = shade(new THREE.Mesh(g, mat));
+  scene.add(woodMesh);
+  skyBlockers.push(woodMesh);
 }
 // Round doors, mushroom cottages and tiny amber cross-paned windows.
 function windowPane(x, y, z, r) {
