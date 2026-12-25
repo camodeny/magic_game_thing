@@ -20,7 +20,8 @@ void main() {
 precision mediump float;
 void main() {
   highp vec3 across = abs(cross(dFdx(vBrush), dFdy(vBrush)));
-  vec3 side = across / max(1e-9, across.x + across.y + across.z);
+  // 0.000001 is more than a pixel right in front of you covers, so the grain darkens there, as it did in three.js.
+  vec3 side = across / max(0.000001, across.x + across.y + across.z);
   highp vec3 p = vBrush * 0.49;
   float grain = dot(side, vec3(texture(uTex0, vec2(p.z, -p.y)).g, texture(uTex0, vec2(p.x, -p.z)).g, texture(uTex0, vec2(p.x, -p.y)).g));
   vec3 c = vColor.rgb * mix(1.0, clamp(1.09 + 1.06 * (grain - 0.71), 0.76, 1.29), vColor.a);
