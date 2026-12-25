@@ -71,6 +71,8 @@ const DICE = [
   ['vegetation', 'for (let i = 0; i < 560; i++) {', 2],
   ['vegetation', 'for (let i = 0; i < 55; i++) {', 3],
   ['vegetation', 'for (let i = 0; i < n; i++) {\n    const angle', 4],
+  ['spirits', 'for (let i = 0; i < flurryCount; i++) {\n  flecks', 21],
+  ['tide', 'for (let i = 0; i < count; i++) seeds', 22],
 ];
 
 const args = process.argv.slice(2), names = [];

@@ -198,6 +198,8 @@ pub struct Now<'a> {
 
 /// A part of the garden that does something each frame.
 pub trait Area {
+    /// Before the magic runs, for those who want to know what it changes.
+    fn before_magic(&mut self, _: &Engine) {}
     fn update(&mut self, now: &mut Now);
 }
 /// What `spawn` returns in an area that doesn't.
@@ -232,10 +234,17 @@ impl Garden {
         Garden { looks, sky: Sky::new(engine), areas: vec![] }
     }
 
+    /// Every frame, before the magic.
+    pub fn before_magic(&mut self, engine: &Engine) {
+        self.areas.iter_mut().for_each(|a| a.before_magic(engine));
+    }
+
     /// Every frame, after the magic.
     pub fn update(&mut self, engine: &mut Engine, shared: &mut Shared) {
         // tools/compare.mjs holds the player's feet at a spot on the map.
-        if let [1.0, x, z, up] = engine.knobs {
+        // (From 2 on, `hold` is also a moment of the Moon Tide: see tide.rs.)
+        let [hold, x, z, up] = engine.knobs;
+        if hold >= 1.0 {
             engine.player.on_foot = false;
             engine.input.rig = Transform::at(on_ground(x, z) + Vec3::Y * up);
         }
