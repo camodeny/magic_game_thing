@@ -414,11 +414,11 @@ impl Cast {
             for (i, (dir, word, tint, hovered)) in slots.into_iter().enumerate() {
                 let pulse = 1.0 + 0.08 * (now * 5.0 + i as f32).sin();
                 let size = 0.012 * vis * pulse * if hovered { 1.7 } else { 1.0 };
-                let orb = Transform::at(dir * SLOT_R).scaled(Vec3::splat(size));
-                r.paint(glowing(fx.ball, fx, tint).order(10), &rings.compose(&orb));
-                let label = Transform::at(dir * SLOT_R + Vec3::Y * (1.9 * size)).scaled(Vec3::splat(1.5 * size));
+                let put = |at: Vec3, size: f32| Transform { pos: rings.point(at), rot: rings.rot, scale: Vec3::splat(size * RING_SCALE) };
+                r.paint(glowing(fx.ball, fx, tint).order(10), &put(dir * SLOT_R, size));
                 if let Some(p) = words.label(word) {
-                    r.paint(p.tint(pale(tint, 0.35)).order(11), &rings.compose(&label));
+                    let at = dir * SLOT_R + Vec3::Y * (1.9 * size);
+                    r.paint(p.tint(pale(tint, 0.35)).order(11), &put(at, 1.5 * size));
                 }
             }
             let line = 0.35 * vis;

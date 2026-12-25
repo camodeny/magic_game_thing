@@ -59,6 +59,8 @@ pub struct Fx {
     pub quad: MeshId,
     /// Lit like the rest of the painted garden.
     pub solid: LookId,
+    /// The same with a grain, for meshes with texture coordinates.
+    pub stone: LookId,
     /// The colour as it is.
     pub plain: LookId,
     /// See-through.
@@ -96,11 +98,14 @@ void main() { color = vec4(vColor.rgb, vColor.a * softDot(length(vCorner))); }
 impl Fx {
     pub fn new(engine: &mut Engine) -> Fx {
         let r = &mut engine.render;
+        let mut dice = Dice::new(77);
+        let grain = r.add_canvas(&draw_grain(&mut dice));
         Fx {
-            dice: Dice::new(77),
-            ball: r.add_painted(&Mesh::icosphere(1)),
+            dice,
+            ball: r.add_painted(&Mesh::icosphere(2)),
             quad: r.add_painted(&Mesh::quad()),
             solid: r.add_look(Look::toon(0.32)),
+            stone: r.add_look(Look::toon(0.32).texture(grain)),
             plain: r.add_look(Look::unlit()),
             ghost: r.add_look(Look::unlit().blend(Blend::Alpha)),
             light: r.add_look(Look::unlit().blend(Blend::Premultiplied).no_fog()),
@@ -133,8 +138,8 @@ impl Fx {
             if !hand.tracked {
                 continue;
             }
-            let color = if side == Side::Left { Material::rgb(0.25, 0.55, 1.0) } else { Material::rgb(1.0, 0.45, 0.25) };
-            let material = Material { roughness: 0.4, ..color };
+            let color = if side == Side::Left { Material::rgb(0.14, 0.31, 0.6) } else { Material::rgb(0.88, 0.38, 0.27) };
+            let material = Material { roughness: 0.5, ..color };
             let part = |pos: Vec3, pitch: f32| {
                 let part = Transform::new(pos, Quat::rot_x(pitch)).scaled(Vec3::splat(1.0 - 0.15 * hand.squeeze.value));
                 hand.grip.compose(&part)
@@ -148,8 +153,9 @@ impl Fx {
             }
             const HOT: [f32; 4] = [1.0, 0.85, 0.2, 1.0];
             if let Some(b) = focus.hover.and_then(|e| engine.body(e)) {
-                let (at, half) = (b.pos, b.shape.world_half(&Mat3::from_quat(b.rot)) * 1.05);
-                stroke_box(&mut engine.render, at, half, HOT);
+                let size = b.shape.world_half(&Mat3::from_quat(b.rot)) * 2.1;
+                let at = Transform::at(b.pos).scaled(size);
+                stroke_edges(&mut engine.render, &at, HOT);
             }
             // The arc of a teleport takes the place of the right hand's ray.
             let teleports = side == Side::Right && engine.player.teleport && hand.stick_y > 0.3;
@@ -163,18 +169,38 @@ impl Fx {
     }
 }
 
+/// js/solids.js `stoneMat`: specks and fine seams on pale stone.
+fn draw_grain(d: &mut Dice) -> Canvas {
+    let mut c = Canvas::new(256, 256);
+    c.fill("#e8e6df").rect(0.0, 0.0, 256.0, 256.0);
+    for color in ["rgba(86, 83, 72, 0.055)", "rgba(255, 255, 245, 0.1)"] {
+        c.fill(color);
+        for _ in 0..1500 {
+            c.rect(d.range(0.0, 256.0), d.range(0.0, 256.0), d.range(0.5, 3.0), d.range(0.5, 2.0));
+        }
+    }
+    for _ in 0..16 {
+        let (x, y) = (d.range(0.0, 256.0), d.range(0.0, 256.0));
+        c.line("rgba(65, 68, 61, 0.14)", d.range(0.5, 1.3)).call("beginPath", &[]).call("moveTo", &[x, y]);
+        c.call("lineTo", &[x + d.range(-12.0, 12.0), y + d.range(8.0, 24.0)]);
+        c.call("lineTo", &[x + d.range(-16.0, 16.0), y + d.range(24.0, 40.0)]).call("stroke", &[]);
+    }
+    c
+}
+
 /// How thick lines are, in metres. Far ones are kept from getting thinner than a pixel and a half.
 pub const LINE: f32 = 0.0015;
 
-fn stroke_box(render: &mut Renderer, at: Vec3, half: Vec3, color: [f32; 4]) {
+/// Lines along the edges of a unit box placed like this.
+pub fn stroke_edges(render: &mut Renderer, at: &Transform, color: [f32; 4]) {
     let corner = |i: u32| {
-        let s = |bit: u32| if i & bit != 0 { 1.0 } else { -1.0 };
-        at + vec3(s(1) * half.x, s(2) * half.y, s(4) * half.z)
+        let s = |bit: u32| if i & bit != 0 { 0.5 } else { -0.5 };
+        at.point(vec3(s(1), s(2), s(4)))
     };
     for i in 0..8u32 {
         for bit in [1, 2, 4] {
             if i & bit == 0 {
-                render.stroke(&[corner(i), corner(i | bit)], 0.006, color);
+                render.stroke(&[corner(i), corner(i | bit)], 0.004, color);
             }
         }
     }
@@ -193,5 +219,5 @@ pub fn verb_color(verb: &str) -> Vec3 {
     shade(crate::spell::verb_rgb(verb))
 }
 
-/// Feel a cast.
+/// The colour of a spell that comes to nothing.
 pub const FIZZLE: Vec3 = vec3(0.72, 0.74, 0.84);

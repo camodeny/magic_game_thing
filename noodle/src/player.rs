@@ -32,6 +32,8 @@ pub fn name(e: Entity) -> String {
 
 impl Motion {
     pub fn update(&mut self, engine: &mut Engine) {
+        // Gently in a headset.
+        engine.walk_speed = if engine.input.flat { 2.5 } else { 2.0 };
         if engine.input.rig.pos.y < -40.0 {
             go_home(engine);
             event!("fell off the map");

@@ -6,7 +6,7 @@
 
 use crate::direct;
 use crate::event;
-use crate::fx::{Burst, FIZZLE, Fx, glowing, shade, verb_color};
+use crate::fx::{Burst, FIZZLE, Fx, glowing, shade, stroke_edges, verb_color};
 use crate::player::{go_home, name};
 use crate::shared::*;
 use crate::spell::{self, ApplyCtx, MAX_LIVE, Outcome, Step, WeaveState};
@@ -57,7 +57,7 @@ pub struct Forms {
     cube: MeshId,
     ring: MeshId,
     gem: MeshId,
-    /// A gold ring and corners on top of a slab, a ring on the front of a wall, a hoop round lights and water.
+    /// A gold sun on top of a slab and on the front of a wall, and a hoop round lights and water.
     slab_trim: MeshId,
     wall_trim: MeshId,
     hoop: MeshId,
@@ -66,6 +66,8 @@ pub struct Forms {
 }
 
 const TRIM: Vec3 = vec3(1.0, 0.902, 0.635);
+/// The bright line along the edges of slabs, walls and beams.
+const SEAM: [f32; 4] = [1.0, 0.914, 0.678, 0.85];
 const LEAF: Vec3 = vec3(0.31, 0.616, 0.404);
 
 pub fn field_color(kind: &str) -> Vec3 {
@@ -81,38 +83,57 @@ fn boxy(shape: &str) -> bool {
     matches!(shape, "Plane" | "Wall" | "Line")
 }
 
+/// 1 m from tip to tip.
+fn octahedron() -> Mesh {
+    let mut m = Mesh::default();
+    for (x, y, z) in [(1.0, 1.0, 1.0), (-1.0, 1.0, 1.0), (1.0, -1.0, 1.0), (-1.0, -1.0, 1.0)] {
+        for turn in [1.0, -1.0] {
+            let [a, b, c] = [vec3(x * turn, 0.0, 0.0), vec3(0.0, y, 0.0), vec3(0.0, 0.0, z * turn)].map(|p| m.vertex(p * 0.5, p));
+            m.indices.extend(if x * y > 0.0 { [a, b, c] } else { [a, c, b] });
+        }
+    }
+    m.flat_shaded()
+}
+
 impl Forms {
     pub fn new(engine: &mut Engine) -> Forms {
-        let half = |m: Mesh| {
+        let gem = octahedron();
+        // js/twin.js `sunInlay`: a ring with eight rays, and a stud in each corner. It faces +Z.
+        let mut sun = Mesh::default();
+        sun.merge(&Mesh::torus(0.278, 0.018, 8, 40), &Transform::default().scaled(vec3(1.0, 1.0, 0.1)), Vec3::ONE);
+        for k in 0..8 {
+            let a = k as f32 * TAU / 8.0;
+            let at = Transform { pos: vec3(0.17 * a.sin(), 0.17 * a.cos(), 0.008), rot: Quat::rot_z(-a), scale: vec3(0.067, 0.205, 0.024) };
+            sun.merge(&gem, &at, Vec3::ONE);
+        }
+        for (x, y) in [(-0.43, -0.43), (0.43, -0.43), (-0.43, 0.43), (0.43, 0.43)] {
+            sun.merge(&gem, &Transform::xyz(x, y, 0.0).scaled(vec3(0.09, 0.09, 0.12)), Vec3::ONE);
+        }
+        let placed = |m: &Mesh, t: Transform| {
             let mut out = Mesh::default();
-            out.merge(&m, &Transform::default().scaled(Vec3::splat(0.5)), Vec3::ONE);
+            out.merge(m, &t, Vec3::ONE);
             out
         };
-        let gem = half(Mesh::icosphere(0)).flat_shaded();
-        let inlay = Mesh::torus(0.28, 0.02, 8, 40);
-        let flat = Quat::rot_x(FRAC_PI_2);
-        let mut slab = Mesh::default();
-        slab.merge(&inlay, &Transform { pos: vec3(0.0, 0.5, 0.0), rot: flat, scale: vec3(1.0, 1.0, 0.08) }, Vec3::ONE);
-        for (x, z) in [(-0.42, -0.42), (0.42, -0.42), (-0.42, 0.42), (0.42, 0.42)] {
-            slab.merge(&gem, &Transform::xyz(x, 0.5, z).scaled(vec3(0.08, 0.3, 0.08)), Vec3::ONE);
-        }
-        let mut wall = Mesh::default();
-        wall.merge(&inlay, &Transform::xyz(0.0, 0.0, 0.5).scaled(vec3(0.6, 0.6, 0.1)), Vec3::ONE);
+        let slab = placed(&sun, Transform::new(vec3(0.0, 0.505, 0.0), Quat::rot_x(-FRAC_PI_2)));
+        let wall = placed(&sun, Transform::xyz(0.0, 0.0, 0.505));
         let ring = Mesh::torus(0.48, 0.03, 10, 48);
-        let mut hoop = Mesh::default();
-        hoop.merge(&ring, &Transform { rot: Quat::rot_x(1.0 + FRAC_PI_2), scale: Vec3::splat(1.25), ..Default::default() }, Vec3::ONE);
+        let hoop = placed(&ring, Transform { rot: Quat::rot_x(1.0 + FRAC_PI_2), scale: Vec3::splat(1.25), ..Default::default() });
         let mut leaves = Mesh::default();
         for k in 0..5 {
             let (s, c) = (k as f32 / 5.0 * TAU).sin_cos();
             let rot = Quat::rot_x(0.9 * c) * Quat::rot_z(-0.9 * s);
             leaves.merge(&gem, &Transform { pos: vec3(0.48 * s, 0.29, 0.48 * c), rot, scale: vec3(0.42, 1.0, 0.42) }, Vec3::ONE);
         }
-        let mut field = Mesh::default();
-        field.merge(&Mesh::torus(0.9925, 0.0075, 6, 96), &Transform { rot: flat, ..Default::default() }, Vec3::ONE);
+        let field = placed(&Mesh::torus(0.9925, 0.0075, 6, 96), Transform::new(Vec3::ZERO, Quat::rot_x(FRAC_PI_2)));
+        // The stone's grain goes on straight from the front, and on every side of a box.
+        let mut ball = placed(&Mesh::icosphere(2), Transform::default().scaled(Vec3::splat(0.5)));
+        ball.uv = ball.vertices.iter().map(|v| [v.pos.x + 0.5, 0.5 - v.pos.y]).collect();
+        let mut cube = Mesh::unit_box();
+        cube.uv = (0..cube.vertices.len()).map(|i| [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]][i % 4]).collect();
         let r = &mut engine.render;
         Forms {
-            ball: r.add_painted(&half(Mesh::icosphere(2))),
-            cube: r.add_painted(&Mesh::unit_box()),
+            ball: r.add_painted(&ball),
+            cube: r.add_painted(&cube),
             ring: r.add_painted(&ring),
             gem: r.add_painted(&gem),
             slab_trim: r.add_painted(&slab),
@@ -135,7 +156,8 @@ fn paint(s: &WeaveState, forms: &Forms, fx: &Fx) -> Painted {
     };
     let color = shade(s.rgb());
     if s.hard() {
-        return Painted::new(mesh, fx.solid).tint(color);
+        let grainy = s.material == Some("Stone") && !s.frozen && s.shape != "Ring";
+        return Painted::new(mesh, if grainy { fx.stone } else { fx.solid }).tint(color);
     }
     Painted::new(mesh, fx.ghost).tint(color).alpha(if s.material == Some("Light") { 0.95 } else { 0.73 })
 }
@@ -376,12 +398,18 @@ impl Weaves {
                     ("Sphere", Some("Fire")) => {
                         let k = 1.0 + 0.12 * (now * 11.0 + i as f32).sin() + 0.06 * (now * 23.0).sin();
                         let wide = 0.73 / k.sqrt();
-                        let flame = Transform::xyz(0.0, 0.43, 0.0).scaled(vec3(wide, 1.65 * k, wide));
-                        let look = Painted { mesh: forms.gem, ..paint(s, forms, fx) };
-                        r.paint(look, &Transform { pos: at.point(flame.pos), rot: at.rot, scale: at.scale * flame.scale });
+                        let put = |pos: Vec3, lean: f32, size: Vec3| {
+                            Transform { pos: at.point(pos), rot: at.rot * Quat::rot_z(lean), scale: at.scale * size }
+                        };
+                        let flame = Painted { mesh: forms.gem, ..paint(s, forms, fx) };
+                        r.paint(flame, &put(vec3(0.0, 0.43, 0.0), -0.2, vec3(wide, 1.65 * k, wide)));
+                        r.paint(trim(forms.gem), &put(vec3(0.0, 0.1, 0.35), 0.0, vec3(0.42, 0.89 * k, 0.45)));
                     }
                     ("Sphere", Some("Light" | "Water")) => r.paint(trim(forms.hoop), &at),
                     _ => {}
+                }
+                if boxy(s.shape) {
+                    stroke_edges(r, &at, SEAM);
                 }
                 if s.shape == "Sphere" && !s.hard() {
                     let halo = Painted::new(fx.quad, fx.halo).tint(shade(s.rgb())).alpha(0.34);

@@ -193,7 +193,7 @@ fn the_rings_stay_with_a_moving_player() {
     p.t.hands[R].stick = [1.0, 0.0];
     p.wait(0.2);
     p.t.hands[R].stick = [0.0, 0.0];
-    assert!(p.feet().z < -2.0);
+    assert!(p.feet().z < -1.8);
     assert!(p.t.game().cast.casting.as_ref().unwrap().verbs.is_empty());
     p.weave("Create.Light");
     assert_eq!(p.t.game().cast.casting.as_ref().unwrap().steps.len(), 1);
@@ -453,7 +453,7 @@ fn a_platform_lifts_and_carries_its_player() {
     p.t.hands[L].stick = [0.0, 0.0];
     p.wait(0.2);
     let feet = p.feet();
-    near(feet.z, -5.0, 0.2);
+    near(feet.z, -4.0, 0.2);
     near(feet.y, 3.0, 0.02);
     let slab = p.parts()[0];
     near(slab.z, feet.z, 0.05);
@@ -1359,5 +1359,48 @@ fn the_spellbook_opens() {
         p.t.hands[L].secondary = false;
         p.wait(0.1);
         assert_eq!(p.t.game().words.book_open, open);
+    }
+}
+
+/// Hundreds of careless spells: nothing may crash, pile up or fly off to nowhere.
+#[test]
+fn careless_magic() {
+    let mut d = Dice::new(5);
+    let mut p = Play::new();
+    let home = p.e().physics.count().0;
+    for round in 0..250 {
+        let to = vec3(d.range(-8.0, 8.0), d.range(-0.5, 3.0), d.range(-9.0, 6.0));
+        // Half the time at something: a creation or a prop.
+        let mut things: Vec<Vec3> = p.t.game().weaves.list.iter().map(|w| w.goal.pos).collect();
+        things.extend(p.e().world.query::<(&Prop, &Transform)>().map(|(_, (_, t))| t.pos));
+        let pick = (d.roll() * things.len() as f32) as usize;
+        let at = if d.roll() < 0.6 { things.get(pick).copied().unwrap_or(to) } else { to };
+        p.aim(at);
+        let mut pairs = String::new();
+        for i in 0..1 + (d.roll() * 4.0) as usize {
+            let verb = if i == 0 && d.roll() < 0.4 { "Create" } else { VERBS[(d.roll() * 10.0) as usize % 10] };
+            let list = forms(verb);
+            pairs += &format!("{verb}.{} ", list[(d.roll() * list.len() as f32) as usize % list.len()]);
+        }
+        if d.roll() < 0.4 {
+            p.cast_adjusted(&pairs, d.unit() * 0.3, 0.2);
+        } else {
+            p.cast(&pairs);
+        }
+        p.t.hands[L].stick = [d.range(-1.0, 1.0), d.range(-1.0, 1.0)];
+        p.wait(d.range(0.05, 1.5));
+        if round % 60 == 59 {
+            p.t.hands[L].menu = true;
+            p.wait(0.05);
+            p.t.hands[L].menu = false;
+            p.wait(0.05);
+            let left = p.e().physics.count().0;
+            assert!(left <= home, "{left} bodies after a reset, {home} at the start");
+        }
+        assert!(p.creations() <= 6 && p.e().input.rig.pos.is_finite(), "{pairs}");
+        let engine = p.e();
+        for (_, (t,)) in engine.world.query::<(&Transform,)>() {
+            assert!(t.pos.is_finite() && t.pos.len() < 1000.0, "{pairs}: {t:?}");
+        }
     }
 }
