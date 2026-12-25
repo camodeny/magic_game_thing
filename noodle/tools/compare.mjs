@@ -46,6 +46,7 @@ const POSES = {
   'glades-village': [0, 1.6, 38, 180, 0],
   'glades-lotus': [-39, 1.6, -3, 86, -8],
   'glades-causeway': [-2.7, 1.6, -17, 9, -5],
+  'glades-afar': [-3, 8, 10, 0, -18], // a name plaque from 30 m
   'wonder-islands': [0, 14, 5, 35, -8],
   'wonder-mill': [-10, 10, -18, 33, -5],
   'wonder-koi': [-40.5, 1.6, -3.3, 86, 18],
