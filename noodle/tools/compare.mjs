@@ -65,12 +65,14 @@ const POSES = {
 };
 
 // The prototype scatters things with Math.random. Before each of these lines it is given the same dice (shared.rs) as the
-// area here, so both pictures show the same blades of grass: file, the start of the line, seed.
+// area here, so both pictures show the same blades of grass: file, the start of the line, seed (JavaScript).
 const DICE = [
   ['vegetation', 'for (let i = 0; i < 27; i++) {', 1],
   ['vegetation', 'for (let i = 0; i < 560; i++) {', 2],
   ['vegetation', 'for (let i = 0; i < 55; i++) {', 3],
   ['vegetation', 'for (let i = 0; i < n; i++) {\n    const angle', 4],
+  ['glades', 'for (let i = 0; i < 24; i++) {', '10 + id'],
+  ['glades', 'for (let i = 0; i < clumps.count; i++) {', '20 + id'],
 ];
 
 const args = process.argv.slice(2), names = [];
