@@ -93,7 +93,7 @@ async function serve(folder, change = (_, d) => d) {
     res.writeHead(200, { 'content-type': TYPES[file.split('.').pop()] ?? 'application/octet-stream' }).end(change(name, fs.readFileSync(file)));
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  return { url: `http://localhost:${server.address().port}/`, close: () => { server.closeAllConnections(); server.close(); } };
+  return `http://localhost:${server.address().port}/`;
 }
 function loadDice(name, data) {
   const lines = DICE.filter(([f]) => name === `/js/${f}.js`);
@@ -132,7 +132,7 @@ const inject = `window.__look = ${look};`;
 
 // ---- Noodle
 const noodleSite = await serve(path.join(GAME, 'dist'));
-const noodle = await open(noodleSite.url + (opt.mv ? '?mvtest' : '?emulate'), { angle: opt.mv ? 'swiftshader' : 'metal', init: inject });
+const noodle = await open(noodleSite + (opt.mv ? '?mvtest' : '?emulate'), { angle: opt.mv ? 'swiftshader' : 'metal', init: inject });
 await noodle.waitForFunction(() => document.getElementById('loading').classList.contains('hidden'), { timeout: 240000 });
 await noodle.addStyleTag({ content: '#hint, #vr, #status { display: none }' });
 if (!opt.mv) await noodle.evaluate(async () => {
@@ -171,14 +171,13 @@ if (opt.time || opt.mv) {
     console.log(line);
   }
   await noodle.browser().close();
-  noodleSite.close();
   process.exit();
 }
 
 // ---- three.js, as a Quest sees it (fewer blades of grass, a smaller shadow map)
 const iwer = await (await fetch('https://cdn.jsdelivr.net/npm/iwer@2.8.0/build/iwer.min.js')).text();
 const threeSite = await serve(ROOT, loadDice);
-const three = await open(threeSite.url, {
+const three = await open(threeSite, {
   ua: 'Mozilla/5.0 (X11; Linux x86_64; Quest 3) AppleWebKit/537.36 (KHTML, like Gecko) OculusBrowser/38.0 Chrome/138.0 Safari/537.36',
   init: `${iwer};
     const dev = (window.__dev = new IWER.XRDevice(IWER.metaQuest3)); dev.installRuntime({ forceInstall: true }); dev.stereoEnabled = true;
@@ -222,4 +221,4 @@ for (const [name, pose] of poses) {
   console.log(`${name}: pixels within 4 of 255 steps: ${share[0].toFixed(1)}%, 16: ${share[1].toFixed(1)}%, 48: ${share[2].toFixed(1)}%, more: ${share[3].toFixed(1)}% | Noodle ${draws} draws, ${Math.round(triangles)} triangles for two eyes | ${opt.out}/${name}.png`);
 }
 await Promise.all([noodle, three].map((p) => p.browser().close()));
-noodleSite.close(); threeSite.close();
+process.exit();

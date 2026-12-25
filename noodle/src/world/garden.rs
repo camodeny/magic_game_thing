@@ -167,9 +167,10 @@ fn meadow(b: &mut Build) {
     // Four squares that meet at the spawn point.
     let mut grass = Scenery::new(24.0);
     for i in 0..27_000 {
-        let angle = i as f32 * 2.4;
+        // An f32 would be a handspan off by the last of them.
+        let angle = i as f64 * 2.4;
         let r = dice.range(2.8, 23.0);
-        let (x, z) = (angle.sin() * r, angle.cos() * r);
+        let (x, z) = (angle.sin() as f32 * r, angle.cos() as f32 * r);
         let k = 0.5 + 0.25 * (z * 0.7 + x * 0.93).cos() + 0.25 * (x * 0.63 - z * 0.4).sin();
         let lane = (x > 6.9 && x < 16.3 && z.abs() < 1.62) || on_garden_path(x, z);
         let bare = lane || ((x - brow_x(z)).abs() < 0.53 && z < -10.0 && z > -18.0);
@@ -179,7 +180,7 @@ fn meadow(b: &mut Build) {
         if bare {
             continue;
         }
-        let at = Transform::new(on_ground(x, z) - Vec3::Y * 0.03, Quat::rot_y(angle * 3.7)).scaled(Vec3::splat(size));
+        let at = Transform::new(on_ground(x, z) - Vec3::Y * 0.03, Quat::rot_y((angle * 3.7 % std::f64::consts::TAU) as f32)).scaled(Vec3::splat(size));
         grass.plant(&clump, &at, tint, Flex::Height(1.0), 0.0);
     }
     grass.spawn(b.engine, Painted::new(MeshId::NONE, b.looks.meadow));

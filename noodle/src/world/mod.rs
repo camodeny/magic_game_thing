@@ -49,6 +49,7 @@
 //! - **Colours** are three.js's: `hex(0xffc663)` as it stands, multiplied and mixed as it did, no gamma anywhere.
 //!   three.js's `rand(a, b)` is `dice.range(a, b)`; roll it in the same order and `tools/compare.mjs` can
 //!   make the prototype roll the same dice (its `DICE` table), so that both pictures show the same grass.
+//!   JavaScript counts in f64: use it for angles like `i * 2.4` once `i` is in the thousands.
 //! - **three.js to Noodle**: a texture's (0, 0) is top left, so `v` is `1 - v`. `Euler(x, y, z, "YXZ")` is [`turn`].
 //!   `castShadow` is on for solid looks: say `.casts(Casts::No)` where three.js didn't.
 //! - Look at it: `node tools/compare.mjs --only <your poses>` puts both games side by side.
