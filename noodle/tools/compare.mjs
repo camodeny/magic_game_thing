@@ -48,7 +48,7 @@ const POSES = {
   'glades-causeway': [-2.7, 1.6, -17, 9, -5],
   'wonder-islands': [0, 14, 5, 35, -8],
   'wonder-mill': [-10, 10, -18, 33, -5],
-  'wonder-koi': [-4.5, 1.8, 5, 90, 12],
+  'wonder-koi': [-40.5, 1.6, -3.3, 86, 18],
   'spirits-hare': [-0.6, 0.7, -2.2, 38, -15],
   'spirits-air': [0, 1.6, 4, 0, 10],
   'tide-migrant': [39, 1.6, -29, -5, 14],
