@@ -62,7 +62,8 @@ const POSES = {
   'yard-murals': [3.6, 1.6, -5.2, -30, 0],
   'yard-lectern': [0, 1.6, -0.5, 90, -15],
   'yard-run': [7.4, 1.7, 1.8, -65, -15],
-  'yard-tablet': [12.6, 1.6, 0.4, -80, 0],
+  'yard-tablet': [6.9, 1.5, -0.7, 36, -8],
+  'yard-bay': [12.6, 1.6, 0.4, -80, 0],
 };
 
 // The prototype scatters things with Math.random. Before each of these lines it is given the same dice (shared.rs) as the
@@ -75,6 +76,8 @@ const DICE = [
   ['vegetation', '  for (const [x, y, z, s, t, col] of blossomTufts)', 5],
   ['glades', 'for (let i = 0; i < 24; i++) {', '10 + id'],
   ['glades', 'for (let i = 0; i < clumps.count; i++) {', '20 + id'],
+  ['spirits', 'for (let i = 0; i < flurryCount; i++) {\n  flecks', 21],
+  ['tide', 'for (let i = 0; i < count; i++) seeds', 22],
 ];
 
 const args = process.argv.slice(2), names = [];

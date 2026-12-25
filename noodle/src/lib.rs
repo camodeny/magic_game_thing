@@ -22,6 +22,7 @@ impl Game for RuneRings {
 
     fn update(&mut self, engine: &mut Engine) {
         self.shared.begin_frame();
+        self.garden.before_magic(engine);
         // The magic goes here.
         self.shared.note_wake(engine.time);
         self.garden.update(engine, &mut self.shared);
