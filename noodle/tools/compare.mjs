@@ -71,6 +71,7 @@ const DICE = [
   ['vegetation', 'for (let i = 0; i < 560; i++) {', 2],
   ['vegetation', 'for (let i = 0; i < 55; i++) {', 3],
   ['vegetation', 'for (let i = 0; i < n; i++) {\n    const angle', 4],
+  ['vegetation', '  for (const [x, y, z, s, t, col] of blossomTufts)', 5],
 ];
 
 const args = process.argv.slice(2), names = [];
