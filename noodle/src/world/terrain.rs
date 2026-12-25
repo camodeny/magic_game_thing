@@ -3,6 +3,8 @@
 //! every area's placing use the same one-metre grid of heights.
 
 use super::{RIDGE, glades};
+use crate::shared::Ground;
+use noodle::prelude::*;
 use std::sync::OnceLock;
 
 /// Half the side of the terrain grid (metres); samples every metre from -100 to 100.
@@ -85,9 +87,52 @@ pub fn height(x: f32, z: f32) -> f32 {
     }
 }
 
-/// The grid, row by row, for the landscape's body.
-pub fn samples() -> Vec<f32> {
-    grid().to_vec()
+/// The ground and its body: a metre grid, washed with patches of sun and shade that fade into mist below the rim, under
+/// a brushed texture. It receives shadows but casts none.
+pub fn spawn(engine: &mut Engine) {
+    let brush = engine.render.load_texture("textures/meadow.jpg", Wrap::Repeat);
+    let look = engine.render.add_look(Look { uv_scale: [44.0; 2], ..Look::lambert().texture(brush) });
+    // Four quarters that meet at the spawn point, so that those behind you are skipped.
+    for (x, z) in [(-HALF, -HALF), (0, -HALF), (-HALF, 0), (0, 0)] {
+        let mesh = engine.render.add_painted(&patch(x, z, HALF));
+        engine.world.spawn((Transform::default(), Painted::new(mesh, look).casts(Casts::No)));
+    }
+    let land = engine.world.spawn((Transform::default(), Ground));
+    engine.attach_body(land, &Body::fixed(Shape::heights(grid().to_vec(), SIDE, 1.0)).friction(0.7));
+}
+
+/// js/terrain.js `ground`, `size` metres of it from (x0, z0) on.
+fn patch(x0: i32, z0: i32, size: i32) -> Mesh {
+    let (sun, shade, mist) = (hex(0xfff6b2), hex(0x84b0c9), hex(0xbcd8ee));
+    let mut m = Mesh::default();
+    for z in z0..=z0 + size {
+        for x in x0..=x0 + size {
+            let (xf, zf, y) = (x as f32, z as f32, terrain_h(x, z));
+            let i = m.vertex(vec3(xf, y, zf), normal(x, z));
+            let k = 0.45 + 0.22 * (xf * 0.46 + zf * 0.5).sin() + 0.22 * (xf * 0.24 - zf * 0.78).sin();
+            m.vertices[i as usize].color = pack_shade(sun.lerp(shade, k).lerp(mist, smooth(1.6, 4.6, -y)), 1.0);
+            m.uv.push([x, z].map(|v| (v + HALF) as f32 / (2 * HALF) as f32));
+        }
+    }
+    let row = size as u32 + 1;
+    for z in 0..row - 1 {
+        for x in 0..row - 1 {
+            // Cut from the +X corner to the +Z corner, as `height` and the body do.
+            let a = z * row + x;
+            m.indices.extend([a, a + row, a + 1, a + row + 1, a + 1, a + row]);
+        }
+    }
+    m
+}
+
+/// three.js `computeVertexNormals`: the sum of the six triangles round a vertex, whose slopes these are.
+fn normal(x: i32, z: i32) -> Vec3 {
+    let at = |dx: i32, dz: i32| terrain_h(x + dx, z + dz);
+    let c = at(0, 0);
+    let (e, w, n, s, ne, sw) = (at(1, 0), at(-1, 0), at(0, -1), at(0, 1), at(1, -1), at(-1, 1));
+    let dx = (e - c) + (c - w) + (c - w) + (ne - n) + (e - c) + (s - sw);
+    let dz = (s - c) + (sw - w) + (c - n) + (e - ne) + (c - n) + (s - c);
+    vec3(-dx / 6.0, 1.0, -dz / 6.0).normalize()
 }
 
 #[cfg(test)]
@@ -99,6 +144,13 @@ mod tests {
             assert!((height(x as f32, z as f32) - garden_height(x as f32, z as f32)).abs() < 1e-4);
         }
         assert!(height(0.0, 0.0).abs() < 1e-4, "the common is level with the origin");
+        let m = patch(0, -HALF, HALF).smooth_shaded();
+        let own = patch(0, -HALF, HALF);
+        for (x, z) in [(5, -30), (39, -29), (70, -50)] {
+            let i = ((z + HALF) * (HALF + 1) + x) as usize;
+            let off = (0..3).map(|k| (m.vertices[i].normal[k] - own.vertices[i].normal[k]).abs()).max();
+            assert!(off <= Some(1), "normals are the sum of the triangles round a vertex: off by {off:?} at {x}, {z}");
+        }
         assert!(height(39.0, -29.0) > 5.0, "the ridge stands above the garden");
     }
 }
