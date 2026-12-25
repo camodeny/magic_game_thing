@@ -225,6 +225,8 @@ async function flat(mode) {
     fs.writeFileSync(`${out}-mv-${name}.png`, Buffer.from(data.split(',')[1], 'base64'));
   };
   await page.evaluate(async () => { desk.look(0, -0.3); await desk.open(); });
+  // Software drawing takes most of a second for each picture of the garden: let the rings finish opening.
+  if (mode === 'mv') await wait(12000);
   await shot('rings');
   await page.evaluate(async () => { await desk.pairs('Create.Fire', 'Divide.Duplicate', 'Animate.Orbit'); });
   await shot('aim');
