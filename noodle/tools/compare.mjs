@@ -46,6 +46,7 @@ const POSES = {
   'glades-village': [0, 1.6, 38, 180, 0],
   'glades-lotus': [-39, 1.6, -3, 86, -8],
   'glades-causeway': [-2.7, 1.6, -17, 9, -5],
+  'glades-afar': [-3, 8, 10, 0, -18], // a name plaque from 30 m
   'wonder-islands': [0, 14, 5, 35, -8],
   'wonder-mill': [-10, 10, -18, 33, -5],
   'wonder-koi': [-40.5, 1.6, -3.3, 86, 18],
@@ -65,13 +66,15 @@ const POSES = {
 };
 
 // The prototype scatters things with Math.random. Before each of these lines it is given the same dice (shared.rs) as the
-// area here, so both pictures show the same blades of grass: file, the start of the line, seed.
+// area here, so both pictures show the same blades of grass: file, the start of the line, seed (JavaScript).
 const DICE = [
   ['vegetation', 'for (let i = 0; i < 27; i++) {', 1],
   ['vegetation', 'for (let i = 0; i < 560; i++) {', 2],
   ['vegetation', 'for (let i = 0; i < 55; i++) {', 3],
   ['vegetation', 'for (let i = 0; i < n; i++) {\n    const angle', 4],
   ['vegetation', '  for (const [x, y, z, s, t, col] of blossomTufts)', 5],
+  ['glades', 'for (let i = 0; i < 24; i++) {', '10 + id'],
+  ['glades', 'for (let i = 0; i < clumps.count; i++) {', '20 + id'],
 ];
 
 const args = process.argv.slice(2), names = [];
