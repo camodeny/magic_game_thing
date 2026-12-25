@@ -18,7 +18,7 @@
 use super::props::{RUNESTONES, runestones};
 use super::*;
 use crate::event;
-use crate::shared::{Dice, Ground, Home, Notice, Prop};
+use crate::shared::{Dice, FIELD_RADIUS, Field, Ground, Home, Notice, Possessed, Prop, Tethered};
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI, TAU};
 
 /// js/puzzles.js `RUN`: the lane runs along +X at z = 0, between low curbs, into a bay with higher walls.
@@ -64,16 +64,18 @@ struct Spells {
     carried: bool,
 }
 
-/// THE SEAM: ask the magic. Until it is here, nothing is ever spelled.
-fn spells_on(_engine: &mut Engine, _lodestone: Entity) -> Spells {
-    Spells::default()
+/// What the magic is doing to the lodestone.
+fn spells_on(engine: &mut Engine, lodestone: Entity) -> Spells {
+    let at = engine.world.get::<Transform>(lodestone).map_or(Vec3::ZERO, |t| t.pos);
+    let pulls = |(_, (f, t)): (Entity, (&Field, &Transform))| f.kind == "Attract" && t.pos.distance(at) < FIELD_RADIUS;
+    let in_well = engine.world.query::<(&Field, &Transform)>().any(pulls);
+    Spells { in_well, carried: engine.world.has::<Tethered>(lodestone) || engine.world.has::<Possessed>(lodestone) }
 }
 
-/// THE SEAM: end its tether and possession.
-fn let_go(_engine: &mut Engine, _lodestone: Entity) {}
-
-/// THE SEAM: take every spell off it. (Its size, weight and glue are seen to already.)
-fn unspell(_engine: &mut Engine, _lodestone: Entity) {}
+fn let_go(engine: &mut Engine, lodestone: Entity) {
+    engine.world.remove::<Tethered>(lodestone);
+    engine.world.remove::<Possessed>(lodestone);
+}
 
 // ---- building
 
@@ -346,7 +348,7 @@ fn spawn_lodestone(engine: &mut Engine, looks: Painted) -> Entity {
 
 /// Back to the start of the lane, as it was.
 fn send_home(engine: &mut Engine, e: Entity) {
-    unspell(engine, e);
+    crate::direct::free(engine, e);
     let Some(&Rigid(id)) = engine.world.get::<Rigid>(e) else { return };
     let scale = engine.world.get::<Transform>(e).map_or(1.0, |t| t.scale.x);
     if scale != 1.0 {

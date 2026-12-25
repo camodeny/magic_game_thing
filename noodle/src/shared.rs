@@ -19,6 +19,39 @@ pub struct Runestone(pub usize);
 #[derive(Clone, Copy, Debug)]
 pub struct Ground;
 
+/// How far a [`Field`] reaches, in metres.
+pub const FIELD_RADIUS: f32 = 4.5;
+
+/// Component: carries an Influence field, centred on its `Transform`. A creation has it on its root entity, a prop on
+/// itself. Take it off to end the field.
+#[derive(Clone, Copy, Debug)]
+pub struct Field {
+    /// A form of Influence: `Attract`, `Repel`, `Slow` or `Accelerate`.
+    pub kind: &'static str,
+    /// Seconds left. Endless on a creation.
+    pub left: f32,
+}
+/// Component: a prop floating at the end of this hand's aim until a trigger throws it. There is one at most. Take it off
+/// to let go.
+#[derive(Clone, Copy, Debug)]
+pub struct Tethered(pub Side);
+/// Component: a prop spelled to stay where it is. Its body is kinematic, so it can be stood on. `direct::free` lets go.
+#[derive(Clone, Copy, Debug)]
+pub struct Pinned {
+    /// Seconds left.
+    pub left: f32,
+    /// Seconds it may still fall before it counts as landed, for a prop being bound to the ground.
+    pub falling: Option<f32>,
+}
+/// Component: a prop that an Animate form moves about. Take it off to stop it.
+#[derive(Clone, Copy, Debug)]
+pub struct Possessed {
+    pub motion: &'static str,
+    pub left: f32,
+    pub age: f32,
+    pub home: Vec3,
+}
+
 /// A short message: above the casting hand in VR, and on screen on the desktop.
 #[derive(Clone, Debug)]
 pub struct Notice {
