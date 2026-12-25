@@ -9,19 +9,4 @@ version = "0.1.0"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-anvil = { path = "../../main/crates/anvil" }
-
-[profile.dev]
-opt-level = 1
-
-[profile.release]
-opt-level = 3
-lto = "fat"
-codegen-units = 1
-panic = "abort"
-strip = true
-
-# The web build. Function names are kept so the browser's profiler stays readable.
-[profile.web]
-inherits = "release"
-strip = "debuginfo"
+noodle = { path = "../../engine/crates/noodle" }

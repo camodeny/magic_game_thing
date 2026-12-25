@@ -4,7 +4,7 @@
 //! A cast is a chain of verb › form pairs. Each pair edits a draft [`WeaveState`]; a failed
 //! pair discards the whole draft. Aiming at an existing creation edits it instead of making a new one.
 
-use anvil::prelude::{Entity, Vec3, vec3};
+use noodle::prelude::{Entity, Vec3, vec3};
 
 pub const VERBS: [&str; 10] = [
     "Reveal", "Create", "Shape", "Break", "Transform", "Divide", "Force", "Bind", "Animate", "Influence",
