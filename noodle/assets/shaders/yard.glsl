@@ -47,6 +47,7 @@ VARYING highp vec3 vToEye;
 VARYING highp vec4 vShadow;
 VARYING highp vec2 vUv;
 VARYING mediump vec3 vNormal;
+VARYING mediump vec3 vLamp;
 flat VARYING mediump vec3 vColor;
 flat VARYING mediump vec4 vFilm;
 flat VARYING mediump vec2 vHow;
@@ -60,13 +61,14 @@ void main() {
   vColor = aColor.rgb * iTint.rgb;
   vFilm = aData0;
   vHow = aData1.xy;
+  vLamp = vColor * lamplight(w, vNormal, 1.0);
   gl_Position = project(w);
 }
 #else
 void main() {
   vec3 film = vFilm.rgb * texture(uTex0, vUv).rgb;
   float lit = mix(1.0, sunlight(vShadow), vHow.y);
-  vec3 c = paintToon(vColor, vec3(0.0), normalize(vNormal), vToEye, lit, vHow.x);
+  vec3 c = paintToon(vColor, vLamp, normalize(vNormal), vToEye, lit, vHow.x);
   color = vec4(fogged(mix(c, film, vFilm.a)), 1.0);
 }
 #endif

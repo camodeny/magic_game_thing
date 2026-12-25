@@ -244,6 +244,21 @@ fn book_pose() -> Transform {
     Transform::new(BOOK_AT, Quat::rot_y(to.x.atan2(to.z)) * Quat::rot_x(-to.y.asin())).scaled(vec3(height * BOOK_ASPECT, height, 1.0))
 }
 
+/// js/bodies.js `contact`: a soft dark spot on the ground under a thing this wide and this far above it.
+fn footprint(foot: Vec3, wide: f32, above: f32) -> (Transform, f32) {
+    let flat = Transform::new(foot + Vec3::Y * 0.025, Quat::rot_x(-FRAC_PI_2));
+    (flat.scaled(Vec3::splat((wide * 3.7 + above * 0.3).max(0.8))), 0.55 * (1.0 - above / 2.0).max(0.0))
+}
+const FOOTPRINT: &str = "
+VARYING highp vec2 vCorner;
+flat VARYING mediump vec4 vColor;
+#ifdef VERTEX
+void main() { vCorner = aPos.xy * 2.0; vColor = iTint; gl_Position = project(place(aPos)); }
+#else
+void main() { color = vec4(fogged(vColor.rgb), vColor.a * softDot(length(vCorner))); }
+#endif
+";
+
 // ---- playing
 
 pub struct Yard {
@@ -256,6 +271,8 @@ pub struct Yard {
     revealed: [Option<f64>; 3],
     lodestone: Entity,
     looks: Painted,
+    /// The spot under it.
+    footprint: Entity,
     /// How it moved before the magic ran.
     vel: Vec3,
     found: u8,
@@ -292,7 +309,15 @@ pub fn spawn(b: &mut Build) -> Yard {
     block.block(vec3(0.82, 0.1, 0.82), Transform::default(), IRON, Paint { film: film(RUNE, 0.6), ..SHADED });
     let looks = Painted::new(b.engine.render.add_painted(&block.mesh), solid_look).casts(Casts::Yes);
     let lodestone = spawn_lodestone(b.engine, looks);
+    let spot = Painted::new(b.engine.render.add_painted(&Mesh::plane(1.0, 1.0)), b.look(Look::custom_text(FOOTPRINT).blend(Blend::Alpha)));
+    let spot = |foot: Vec3, wide: f32| {
+        let (at, dark) = footprint(foot, wide, 0.0);
+        (at, spot.tint(hex(0x293d25)).alpha(dark))
+    };
+    b.engine.world.spawn(spot(vec3(POST.x, height(POST.x, POST.z), POST.z), 0.24));
+    let footprint = b.engine.world.spawn(spot(vec3(LODESTONE_AT.x, 0.0, 0.0), 0.45));
     Yard {
+        footprint,
         dice: Dice::new(23),
         solid: solid_look,
         glass: glass_look,
@@ -479,6 +504,15 @@ impl Yard {
         engine.render.set_uniform(self.glass, 0, [words[0], words[1], words[2], self.glow]);
         let [x, y] = page(self.found);
         engine.render.set_uniform(self.solid, 0, [x / ATLAS, y / ATLAS, 0.0, 0.0]);
+
+        let under = engine.body(self.lodestone).map(|b| (b.pos, b.shape.world_half(&Mat3::from_quat(b.rot)).y));
+        let (to, dark) = under.map_or((Transform::default(), 0.0), |(pos, half)| {
+            let ground = height(pos.x, pos.z);
+            footprint(vec3(pos.x, ground, pos.z), 0.45 * half / 0.4, (pos.y - half - ground).max(0.0))
+        });
+        *engine.world.get_mut::<Transform>(self.footprint).unwrap() = to;
+        let spot = engine.world.get_mut::<Painted>(self.footprint).unwrap();
+        (spot.tint[3], spot.shown) = (dark, dark > 0.0);
 
         let Some((at, place)) = self.solved else { return };
         let since = (time - at) as f32;

@@ -61,7 +61,8 @@ const POSES = {
   'yard-murals': [3.6, 1.6, -5.2, -30, 0],
   'yard-lectern': [0, 1.6, -0.5, 90, -15],
   'yard-run': [7.4, 1.7, 1.8, -65, -15],
-  'yard-tablet': [12.6, 1.6, 0.4, -80, 0],
+  'yard-tablet': [6.9, 1.5, -0.7, 36, -8],
+  'yard-bay': [12.6, 1.6, 0.4, -80, 0],
 };
 
 // The prototype scatters things with Math.random. Before each of these lines it is given the same dice (shared.rs) as the

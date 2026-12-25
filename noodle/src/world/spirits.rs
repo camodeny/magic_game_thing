@@ -4,8 +4,7 @@
 //! breath: the shadow map is only drawn again while hares leap towards a spell. (What the breath would do to a hare's
 //! shadow is less than the width of a texel, and its slow turning at most two.)
 //!
-//! Petals, pollen and the flash are one swarm. js/render.js flashes a point light; painted looks have none, so here it
-//! is a soft light in the air.
+//! Petals and pollen are one swarm.
 
 use super::*;
 use crate::shared::Dice;
@@ -18,8 +17,9 @@ const GARDEN_HARES: [(f32, f32, f32, f32); 4] =
 /// As many petals as three.js drew on a headset.
 const PETALS: usize = 86;
 const POLLEN: usize = 170;
-/// js/render.js `flash`.
+/// js/render.js `flash`: how long, and how strong at first.
 const FLASH_SECONDS: f32 = 0.4;
+const FLASH: f32 = 2.4;
 
 /// The hare in each outer garden, by its causeway (js/glades.js `meadowHare`).
 /// To be `glades::hare_homes()`, once that is there.
@@ -57,14 +57,13 @@ pub fn spawn(b: &mut Build) -> Spirits {
     let copy = |seed: usize, kind: f32, i: usize, tint: u32| SwarmCopy::new(seeds[seed], [kind, i as f32, 0.0, 0.0]).tint(hex(tint));
     let mut copies: Vec<SwarmCopy> = (0..PETALS).map(|i| copy(i, 0.0, i, [0xffcc58, 0xffea96, 0xffefe1][i % 3])).collect();
     copies.extend((0..POLLEN).map(|i| copy(i % PETALS, 1.0, i, 0xffde77)));
-    copies.push(copy(0, 2.0, 0, 0xffffff));
     let mut hexagon = Mesh { bounds: Mesh::EVERYWHERE, ..Default::default() };
     for i in 0..6 {
         let (y, x) = (i as f32 / 6.0 * TAU).sin_cos();
         hexagon.vertex(vec3(x, y, 0.0), Vec3::Z);
     }
     hexagon.indices.extend((1..5).flat_map(|i| [0, i, i + 1]));
-    let shape = Look::custom(&["shaders/spirits_motes.glsl"]).blend(Blend::Premultiplied).double_sided().uniforms(&[[0.0; 4]; 5]);
+    let shape = Look::custom(&["shaders/spirits_motes.glsl"]).blend(Blend::Premultiplied).double_sided().uniforms(&[[0.0; 4]; 3]);
     let motes = b.look(shape);
     let swarm = b.engine.render.add_swarm(&hexagon, &copies);
     b.engine.world.spawn((Transform::default(), Painted::new(swarm, motes)));
@@ -98,10 +97,11 @@ impl Area for Spirits {
             self.flash = (engine.time, c.aim.point + Vec3::Y * 0.5, vec3(r, g, b));
         }
         let (at, place, color) = self.flash;
-        let flash = (1.0 - (engine.time - at) as f32 / FLASH_SECONDS).max(0.0);
+        let fade = (1.0 - (engine.time - at) as f32 / FLASH_SECONDS).max(0.0);
+        engine.render.paint_sky.lamp = Lamp { at: place, color: color * (FLASH * fade), range: 10.0 };
         let four = |v: Vec3, w: f32| [v.x, v.y, v.z, w];
         let (head, feet) = (engine.input.head.pos, engine.input.rig.pos);
-        let numbers = [four(head, 0.0), four(feet, 0.0), four(wish, energy), four(place, 1.1), four(color, flash * 0.5)];
+        let numbers = [four(head, 0.0), four(feet, 0.0), four(wish, energy)];
         for (i, v) in numbers.into_iter().enumerate() {
             engine.render.set_uniform(self.motes, i, v);
         }
