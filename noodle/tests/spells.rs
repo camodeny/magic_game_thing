@@ -1101,13 +1101,14 @@ fn glue_holds_until_severed() {
     assert!(direct::glued(p.e(), a) && direct::glued(p.e(), b));
     p.aim_at(a);
     p.cast("Force.Lift");
-    let mut top = 0.0f32;
+    // The blow lands on one end: that end flies up and the other swings along with it.
+    let mut middle = 0.0f32;
     for _ in 0..72 {
         p.wait(0.0);
-        top = top.max(p.pos(b).y);
+        near(p.pos(a).distance(p.pos(b)), apart, 0.03);
+        middle = middle.max((p.pos(a).y + p.pos(b).y) * 0.5);
     }
-    assert!(top > 0.6, "it comes along: {top}");
-    near(p.pos(a).distance(p.pos(b)), apart, 0.03);
+    assert!(middle > 0.8, "{middle}");
     p.wait(1.5);
     p.aim_at(a);
     p.cast("Break.Sever");
