@@ -167,10 +167,15 @@ fn body_pose(engine: &Engine, e: Entity) -> Option<Transform> {
 }
 
 /// The nearest prop that isn't a woven stone.
-fn nearest_prop(engine: &mut Engine, at: Vec3, except: Option<Entity>) -> Option<Vec3> {
-    let stones: Vec<Entity> = engine.world.query::<(&WeaveStone,)>().map(|s| s.0).collect();
-    let props = engine.world.query::<(&Prop, &Transform)>().filter(|(e, _)| Some(*e) != except && !stones.contains(e));
-    props.map(|(_, (_, t))| t.pos).min_by(|a, b| (*a - at).len2().total_cmp(&(*b - at).len2()))
+fn nearest_prop(engine: &mut Engine, at: Vec3) -> Option<Entity> {
+    let props: Vec<(Entity, Vec3)> = engine.world.query::<(&Prop, &Transform)>().map(|(e, (_, t))| (e, t.pos)).collect();
+    let props = props.into_iter().filter(|(e, _)| !engine.world.has::<WeaveStone>(*e));
+    props.min_by(|a, b| a.1.distance(at).total_cmp(&b.1.distance(at))).map(|p| p.0)
+}
+
+/// The middle of a prop's top, however it lies.
+fn top(b: &BodyState) -> Vec3 {
+    b.pos + Vec3::Y * b.shape.world_half(&Mat3::from_quat(b.rot)).y
 }
 
 impl Weaves {
@@ -200,7 +205,7 @@ impl Weaves {
             view_flat: ahead(engine),
             target_body: cast.aim.body,
             origin_body: existing.and_then(|w| w.origin_body).filter(|e| engine.world.contains(*e)),
-            seek_available: nearest_prop(engine, Vec3::ZERO, None).is_some(),
+            seek_available: nearest_prop(engine, Vec3::ZERO).is_some(),
         };
         let outcome = spell::resolve(&cast.steps, existing.map(|w| (&w.state, w.history.as_slice())), &ctx);
         let color = verb_color(cast.steps.last().map_or("Reveal", |s| s.verb));
@@ -567,14 +572,13 @@ impl Weave {
         if s.anchor == Some("Self") {
             self.origin = if s.shape == "Plane" { vec3(head.x, self.floor - d.y * 0.5, head.z) } else { head + s.offset };
         } else if let Some(b) = s.body.and_then(|b| engine.body(b)) {
-            let top = b.shape.world_half(&Mat3::from_quat(b.rot)).y.max(0.35);
-            self.origin = b.pos + Vec3::Y * (top + d.y * 0.5 + 0.12);
+            self.origin = top(b) + Vec3::Y * (d.y * 0.5 + 0.12);
         } else if s.anchor == Some("Ground") {
             self.origin.y = height(self.origin.x, self.origin.z) + d.y * 0.5;
         }
         if s.anchor.is_none() && matches!(s.motion, Some("Follow" | "Seek")) {
-            let prey = if s.motion == Some("Seek") { nearest_prop(engine, self.origin, None) } else { None };
-            let to = prey.map_or(head + ahead(engine) * 2.0, |p| p + Vec3::Y * 0.6);
+            let prey = if s.motion == Some("Seek") { nearest_prop(engine, self.origin) } else { None };
+            let to = prey.and_then(|e| engine.body(e)).map_or(head + ahead(engine) * 2.0, |b| top(b) + Vec3::Y * 0.3);
             self.origin = self.origin.lerp(to, 1.0 - (-dt * 2.0).exp());
         }
         // On a slow frame a tall lift could step past the knees of whoever stands on it.
