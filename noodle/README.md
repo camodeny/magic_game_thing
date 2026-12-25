@@ -69,7 +69,7 @@ Release grip to keep weaving.
 
 **Without a creation**, the verbs act directly on what you aim at.
 
-On a prop (crate, barrel, pebble):
+On a prop (owl, casket, lotus crock):
 
 | Verb | What it does to the prop |
 |---|---|
@@ -101,7 +101,7 @@ At the world:
 | Rolling boulders | Create › Stone, Transform › Grow, Divide › Duplicate (hold for the count) |
 | Orbiting lanterns | Create › Light, Divide › Duplicate, Animate › Orbit, Bind › Self |
 | Ice bridge | Create › Water, Shape › Line, Transform › Freeze, Transform › Grow |
-| Grapple | Force › Pull at the lookout rock east of the glade |
+| Grapple | Force › Pull at the roof of the lantern house |
 
 Floating islands hang over the meadow. Ride a platform up to them.
 
