@@ -131,16 +131,13 @@ fn brow(o: &mut Ornaments) {
 /// The inlaid floor at the spawn point: a painted disc just above the ground.
 fn compass(b: &mut Build) {
     let mut disc = Mesh::default();
-    let mut point = |x: f32, z: f32| {
-        disc.uv.push([x * 0.5 + 0.5, z * 0.5 + 0.5]);
-        disc.vertex(vec3(x * 2.9, 0.009, z * 2.9), Vec3::Y);
-    };
-    point(0.0, 0.0);
-    for i in 0..=96 {
+    for i in 0..96 {
         let (sin, cos) = (i as f32 / 96.0 * TAU).sin_cos();
-        point(cos, -sin);
+        disc.uv.push([cos * 0.5 + 0.5, 0.5 - sin * 0.5]);
+        disc.vertex(vec3(cos * 2.9, 0.009, -sin * 2.9), Vec3::Y);
     }
-    disc.indices.extend((1..=96).flat_map(|i| [0, i, i + 1]));
+    // Strips from rim to rim. With a corner in the middle, exactly under the player's eyes, software Chrome loses the picture.
+    disc.indices.extend((0..47).flat_map(|i| [i, i + 1, 95 - i, 95 - i, i + 1, 94 - i]));
     let paint = b.picture("compass.png");
     let look = b.look(Look::unlit().texture(paint));
     b.still(&disc, look, Casts::No);
@@ -221,17 +218,14 @@ fn lantern_house(b: &mut Build) {
     }
     let paint = b.picture("facade.png");
     let look = b.look(Look::unlit().texture(paint));
-    let walls = Painted::new(b.engine.render.add_painted(&walls), look).casts(Casts::No);
+    let walls = Painted::new(b.engine.render.add_painted(&walls), look);
     let house = b.engine.world.spawn((Transform::at(centre), walls, Ground));
     b.engine.attach_body(house, &Body::fixed(Shape::cuboid(Vec3::splat(3.0))).friction(0.8));
     b.sky_blockers.push((centre, 2.1));
 
-    // The roof and its cornice are ornaments. Their shadow, and the walls', is that of two plain boxes.
-    let mut shade = Mesh::default();
-    for (up, size) in [(1.38, vec3(3.24, 0.22, 3.24)), (0.0, Vec3::splat(3.0))] {
-        shade.merge(Form::Brick.mesh(), &Transform::at(centre + Vec3::Y * up).scaled(size), Vec3::ONE);
+    let mut roof = Mesh::default();
+    for (up, size) in [(1.38, vec3(3.24, 0.22, 3.24)), (1.495, vec3(3.0, 0.01, 3.0))] {
+        roof.merge(Form::Brick.mesh(), &Transform::at(centre + Vec3::Y * up).scaled(size), hex(0x864430));
     }
-    b.common.add(Form::Brick, 0x864430, centre + Vec3::Y * 1.38, vec3(3.24, 0.22, 3.24), Vec3::ZERO, false);
-    b.common.add(Form::Brick, 0x864430, centre + Vec3::Y * 1.495, vec3(3.0, 0.01, 3.0), Vec3::ZERO, false);
-    b.still(&shade, b.looks.unlit, Casts::Only);
+    b.still(&roof, b.looks.enamel, Casts::Yes);
 }

@@ -145,6 +145,8 @@ pub fn on_ground(x: f32, z: f32) -> Vec3 {
 pub struct Looks {
     /// js/orchard.js `toon(0xffffff, 0.025)`: lit decorations.
     pub toon: LookId,
+    /// js/render.js `toon(0xffffff)`, with its usual rim: lit things that aren't ornaments.
+    pub enamel: LookId,
     /// js/render.js `basic(0xffffff, { vertexColors })`: models with their light painted in. Solid, so it casts shadows.
     pub unlit: LookId,
     /// The same seen from both sides: petals, wings, glowing decorations.
@@ -219,6 +221,7 @@ impl Garden {
         let clump = engine.render.load_texture("textures/meadow_clump.png", Wrap::Clamp);
         let looks = Looks {
             toon: engine.render.add_look(Look::toon(0.025)),
+            enamel: engine.render.add_look(Look::toon(0.32)),
             unlit: engine.render.add_look(Look::unlit()),
             unlit_double: engine.render.add_look(Look::unlit().double_sided()),
             meadow: engine.render.add_look(Look::unlit().texture(clump).cutout(0.38).swaying(Sway::MEADOW)),

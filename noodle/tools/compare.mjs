@@ -152,6 +152,7 @@ async function placeNoodle([x, y, z, yaw, pitch]) {
   if (opt['noodle-js']) await noodle.evaluate(opt['noodle-js']);
 }
 
+const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 const mid = (a) => [...a].sort((x, y) => x - y)[a.length >> 1] ?? NaN;
 if (opt.time || opt.mv) {
   for (const [name, pose] of poses) {
@@ -166,7 +167,7 @@ if (opt.time || opt.mv) {
     const [draws, , triangles, shadow, bodies, awake] = r.stats;
     const what = opt.mv ? 'both eyes at once' : 'one eye at a time, so main draws count twice';
     let line = `${name}: ${draws} draws, ${Math.round(triangles)} triangles (${what}; shadows ${shadow ? 'redrawn, included' : 'unchanged'}), ${awake}/${bodies} bodies awake`;
-    if (opt.time) line += ` | engine ${mid(r.probe.cpu).toFixed(3)} ms (render ${mid(r.probe.render).toFixed(3)}, physics ${mid(r.probe.physics).toFixed(3)}), gpu ${mid(r.probe.gpu).toFixed(2)} ms, median of ${r.probe.cpu.length} frames`;
+    if (opt.time) line += ` | engine ${mean(r.probe.cpu).toFixed(3)} ms (render ${mean(r.probe.render).toFixed(3)}, physics ${mean(r.probe.physics).toFixed(3)}; mean of ${r.probe.cpu.length} frames), gpu ${mid(r.probe.gpu).toFixed(2)} ms (median)`;
     if (r.mv) { fs.writeFileSync(`${opt.out}/${name}-mv.png`, Buffer.from(r.mv.split(',')[1], 'base64')); line += ` | ${opt.out}/${name}-mv.png`; }
     console.log(line);
   }

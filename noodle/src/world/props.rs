@@ -43,7 +43,7 @@ pub fn spawn(b: &mut Build) -> Props {
     // The shapes are the models' own bounds, as js/bodies.js `colliderDesc` measures them.
     let up = |s: V2, h: f32| on_ground(s.x, s.y) + Vec3::Y * h;
     for (i, &s) in DUMMY_SPOTS.iter().enumerate() {
-        put(format!("Owl{i}"), owl, up(s, 0.85), 1.0, Shape::Capsule { half: 0.55, radius: 0.31 }, 6.0, 0xffffff);
+        put(format!("Owl{i}"), owl, up(s, 0.85), 1.0, Shape::Capsule { half: 0.532, radius: 0.318 }, 6.0, 0xffffff);
     }
     let casket_shape = Shape::cuboid(vec3(1.0, 1.02, 1.015));
     for (i, &s) in CRATE_SPOTS.iter().enumerate() {
